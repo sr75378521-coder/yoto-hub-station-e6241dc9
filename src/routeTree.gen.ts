@@ -19,6 +19,7 @@ import { Route as AuthenticatedAudioRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedBedtimeRouteImport } from './routes/_authenticated/bedtime'
 import { Route as AuthenticatedConverterRouteImport } from './routes/_authenticated/converter'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedEmailUsersRouteImport } from './routes/_authenticated/email-users'
 import { Route as AuthenticatedFeedbackRouteImport } from './routes/_authenticated/feedback'
 import { Route as AuthenticatedIconsRouteImport } from './routes/_authenticated/icons'
 import { Route as AuthenticatedMembershipRouteImport } from './routes/_authenticated/membership'
@@ -84,6 +85,11 @@ const AuthenticatedConverterRoute = AuthenticatedConverterRouteImport.update({
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEmailUsersRoute = AuthenticatedEmailUsersRouteImport.update({
+  id: '/email-users',
+  path: '/email-users',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedFeedbackRoute = AuthenticatedFeedbackRouteImport.update({
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/bedtime': typeof AuthenticatedBedtimeRoute
   '/converter': typeof AuthenticatedConverterRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/email-users': typeof AuthenticatedEmailUsersRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/icons': typeof AuthenticatedIconsRoute
   '/membership': typeof AuthenticatedMembershipRoute
@@ -215,6 +222,7 @@ export interface FileRoutesByTo {
   '/bedtime': typeof AuthenticatedBedtimeRoute
   '/converter': typeof AuthenticatedConverterRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/email-users': typeof AuthenticatedEmailUsersRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/icons': typeof AuthenticatedIconsRoute
   '/membership': typeof AuthenticatedMembershipRoute
@@ -245,6 +253,7 @@ export interface FileRoutesById {
   '/_authenticated/bedtime': typeof AuthenticatedBedtimeRoute
   '/_authenticated/converter': typeof AuthenticatedConverterRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/email-users': typeof AuthenticatedEmailUsersRoute
   '/_authenticated/feedback': typeof AuthenticatedFeedbackRoute
   '/_authenticated/icons': typeof AuthenticatedIconsRoute
   '/_authenticated/membership': typeof AuthenticatedMembershipRoute
@@ -275,6 +284,7 @@ export interface FileRouteTypes {
     | '/bedtime'
     | '/converter'
     | '/dashboard'
+    | '/email-users'
     | '/feedback'
     | '/icons'
     | '/membership'
@@ -303,6 +313,7 @@ export interface FileRouteTypes {
     | '/bedtime'
     | '/converter'
     | '/dashboard'
+    | '/email-users'
     | '/feedback'
     | '/icons'
     | '/membership'
@@ -332,6 +343,7 @@ export interface FileRouteTypes {
     | '/_authenticated/bedtime'
     | '/_authenticated/converter'
     | '/_authenticated/dashboard'
+    | '/_authenticated/email-users'
     | '/_authenticated/feedback'
     | '/_authenticated/icons'
     | '/_authenticated/membership'
@@ -432,6 +444,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/email-users': {
+      id: '/_authenticated/email-users'
+      path: '/email-users'
+      fullPath: '/email-users'
+      preLoaderRoute: typeof AuthenticatedEmailUsersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/feedback': {
@@ -564,6 +583,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBedtimeRoute: typeof AuthenticatedBedtimeRoute
   AuthenticatedConverterRoute: typeof AuthenticatedConverterRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedEmailUsersRoute: typeof AuthenticatedEmailUsersRoute
   AuthenticatedFeedbackRoute: typeof AuthenticatedFeedbackRoute
   AuthenticatedIconsRoute: typeof AuthenticatedIconsRoute
   AuthenticatedMembershipRoute: typeof AuthenticatedMembershipRoute
@@ -586,6 +606,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBedtimeRoute: AuthenticatedBedtimeRoute,
   AuthenticatedConverterRoute: AuthenticatedConverterRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedEmailUsersRoute: AuthenticatedEmailUsersRoute,
   AuthenticatedFeedbackRoute: AuthenticatedFeedbackRoute,
   AuthenticatedIconsRoute: AuthenticatedIconsRoute,
   AuthenticatedMembershipRoute: AuthenticatedMembershipRoute,

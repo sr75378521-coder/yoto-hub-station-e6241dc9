@@ -102,7 +102,7 @@ export const shareYotoPlaylist = createServerFn({ method: "POST" })
       title: String(card?.title ?? card?.metadata?.title ?? "Yoto playlist").slice(0, 200),
       description: data.description,
       author: String(card?.metadata?.author ?? "").slice(0, 200) || undefined,
-      chapters: safe as unknown as Json,
+      chapters: safe as unknown as NonNullable<Json>,
       cover_url: coverUrl,
     };
 
@@ -150,7 +150,7 @@ export const importBook = createServerFn({ method: "POST" })
         .insert({
           user_id: context.userId,
           title: book.title,
-          chapters: chapters as unknown as Json,
+          chapters: chapters as unknown as NonNullable<Json>,
         })
         .select("id")
         .single();
@@ -232,7 +232,7 @@ export const shareDraft = createServerFn({ method: "POST" })
         user_id: context.userId,
         title: result.data.title,
         description: data.description,
-        chapters: safe as unknown as Json,
+        chapters: safe as unknown as NonNullable<Json>,
       })
       .select("id")
       .single();
@@ -325,7 +325,7 @@ export const addToLibrary = createServerFn({ method: "POST" })
         user_id: context.userId,
         title: source.data.title,
         source_public_id: data.id,
-        chapters: chapters as unknown as Json,
+        chapters: chapters as unknown as NonNullable<Json>,
       })
       .select("id")
       .single();
@@ -416,7 +416,7 @@ export const addToYoto = createServerFn({ method: "POST" })
       title = source.data.title;
       author = source.data.author ?? "";
       description = source.data.description ?? "";
-      coverUrl = (source.data as any).cover_url || undefined;
+      coverUrl = source.data.cover_url || undefined;
       shared = validateSharedChapters(source.data.chapters, source.data.user_id, source.data.id);
     }
 
@@ -437,9 +437,10 @@ export const addToYoto = createServerFn({ method: "POST" })
       } else if (c.path) {
         const file = await context.supabase.storage.from("community-audio").download(c.path);
         if (file.error || !file.data) throw new Error("Shared audio is unavailable.");
+        const extension = c.path.split(".").pop()?.toLowerCase();
         const up = await uploadAudioToYoto(context.userId, {
-          name: `${i + 1}.wav`,
-          type: "audio/wav",
+          name: `${i + 1}.${extension && /^[a-z0-9]{2,5}$/.test(extension) ? extension : "mp3"}`,
+          type: file.data.type || "audio/mpeg",
           bytes: await file.data.arrayBuffer(),
         });
         track = {
@@ -477,23 +478,6 @@ export const addToYoto = createServerFn({ method: "POST" })
 
     const cardId = res?.cardId ?? res?.card?.cardId;
     if (!cardId) throw new Error("Yoto did not confirm the playlist.");
-
-    const draftChapters: AiChapter[] = chapters.map((c) => ({
-      title: c.title,
-      start: 0,
-      end: Number(c.tracks[0]!.duration ?? 0),
-      transcript: "",
-      paths: [],
-      tracks: [{ ...(c.tracks[0] as any), key: c.key }],
-    }));
-
-    await context.supabase.from("ai_yoto_drafts").insert({
-      user_id: context.userId,
-      title,
-      chapters: draftChapters as unknown as Json,
-      yoto_card_id: cardId,
-      ...("publicId" in data ? { source_public_id: data.publicId } : {}),
-    });
 
     return { cardId, chapters: chapters.length };
   });

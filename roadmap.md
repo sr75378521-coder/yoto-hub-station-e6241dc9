@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Remove AI Yoto and Membership from app navigation
+- [ ] Repair Public Playlists browsing, publishing, playback, and Add to My Playlists; verify signed in
+
 - [x] Lower transcription to one credit per five minutes; shared pricing and timing tests pass, and signed-in upload displays the new estimate.
 - [ ] Verify completed transcription and recorded charge through the live UI: blocked because the current signed-in account has zero AI Yoto credits; no membership or credit balances changed for testing.
 
