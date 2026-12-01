@@ -25,6 +25,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           credits: number
@@ -54,6 +55,7 @@ export type Database = {
           status: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id: string
           message: string
@@ -70,7 +72,7 @@ export type Database = {
       }
       ai_yoto_drafts: {
         Row: {
-          chapters: Json
+          chapters: NonNullable<Json>
           id: string
           source_public_id: string | null
           title: string
@@ -78,8 +80,9 @@ export type Database = {
           user_id: string
           yoto_card_id: string | null
         }
+        ComputedFields: never
         Insert: {
-          chapters?: Json
+          chapters?: NonNullable<Json>
           id?: string
           source_public_id?: string | null
           title?: string
@@ -88,7 +91,7 @@ export type Database = {
           yoto_card_id?: string | null
         }
         Update: {
-          chapters?: Json
+          chapters?: NonNullable<Json>
           id?: string
           source_public_id?: string | null
           title?: string
@@ -98,11 +101,34 @@ export type Database = {
         }
         Relationships: []
       }
+      analytics_page_visits: {
+        Row: {
+          id: string
+          page_path: string
+          user_id: string
+          visited_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          page_path: string
+          user_id: string
+          visited_at?: string
+        }
+        Update: {
+          id?: string
+          page_path?: string
+          user_id?: string
+          visited_at?: string
+        }
+        Relationships: []
+      }
       billing_accounts: {
         Row: {
           stripe_customer_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           stripe_customer_id: string
           user_id: string
@@ -139,9 +165,10 @@ export type Database = {
           updated_at: string
           user_id: string
           volume: number
-          waypoints: Json
+          waypoints: NonNullable<Json>
           yoto_track: Json | null
         }
+        ComputedFields: never
         Insert: {
           audio_duration?: number | null
           audio_name?: string | null
@@ -167,7 +194,7 @@ export type Database = {
           updated_at?: string
           user_id: string
           volume?: number
-          waypoints?: Json
+          waypoints?: NonNullable<Json>
           yoto_track?: Json | null
         }
         Update: {
@@ -195,7 +222,7 @@ export type Database = {
           updated_at?: string
           user_id?: string
           volume?: number
-          waypoints?: Json
+          waypoints?: NonNullable<Json>
           yoto_track?: Json | null
         }
         Relationships: [
@@ -218,6 +245,7 @@ export type Database = {
           post_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           author_avatar?: string | null
           author_name?: string
@@ -254,6 +282,7 @@ export type Database = {
           subject_template: string
           total_recipients: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -277,6 +306,7 @@ export type Database = {
           name: string
           owner_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -302,6 +332,7 @@ export type Database = {
           invited_by: string
           role: Database["public"]["Enums"]["family_role"]
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           can_edit?: boolean
@@ -343,6 +374,7 @@ export type Database = {
           role: Database["public"]["Enums"]["family_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           can_edit?: boolean
           created_at?: string
@@ -384,6 +416,7 @@ export type Database = {
           shared_by: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           artwork?: string | null
           can_edit?: boolean
@@ -424,6 +457,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -453,6 +487,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at?: string | null
@@ -483,6 +518,7 @@ export type Database = {
           status: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           author_avatar?: string | null
           author_id?: string
@@ -507,6 +543,65 @@ export type Database = {
         }
         Relationships: []
       }
+      playback_bookmarks: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          state: NonNullable<Json>
+          target: string
+          target_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          label?: string
+          state: NonNullable<Json>
+          target: string
+          target_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          state?: NonNullable<Json>
+          target?: string
+          target_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      playback_checkpoints: {
+        Row: {
+          id: string
+          state: NonNullable<Json>
+          target: string
+          target_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          state?: NonNullable<Json>
+          target: string
+          target_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          state?: NonNullable<Json>
+          target?: string
+          target_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       player_alarms: {
         Row: {
           created_at: string
@@ -523,6 +618,7 @@ export type Database = {
           user_id: string
           volume: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           days?: number[]
@@ -564,6 +660,7 @@ export type Database = {
           playlist_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           author_name?: string
           body: string
@@ -593,7 +690,7 @@ export type Database = {
       public_playlists: {
         Row: {
           author: string
-          chapters: Json
+          chapters: NonNullable<Json>
           cover_url: string | null
           created_at: string
           description: string
@@ -605,9 +702,10 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           author?: string
-          chapters?: Json
+          chapters?: NonNullable<Json>
           cover_url?: string | null
           created_at?: string
           description?: string
@@ -621,7 +719,7 @@ export type Database = {
         }
         Update: {
           author?: string
-          chapters?: Json
+          chapters?: NonNullable<Json>
           cover_url?: string | null
           created_at?: string
           description?: string
@@ -651,6 +749,7 @@ export type Database = {
           subject: string
           tracking_token: string
         }
+        ComputedFields: never
         Insert: {
           batch_id: string
           error_message?: string | null
@@ -701,6 +800,7 @@ export type Database = {
           user_id: string
           yoto_card_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -721,6 +821,31 @@ export type Database = {
         }
         Relationships: []
       }
+      terms_acceptances: {
+        Row: {
+          accepted_at: string
+          id: string
+          terms_version: string
+          user_agent: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string
+          id?: string
+          terms_version: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          accepted_at?: string
+          id?: string
+          terms_version?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -728,6 +853,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -755,6 +881,7 @@ export type Database = {
           user_id: string
           yoto_user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           access_token_ciphertext: string
           created_at?: string
@@ -790,6 +917,7 @@ export type Database = {
           state: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           code_verifier: string
           created_at?: string
@@ -813,6 +941,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_terms: {
+        Args: { p_terms_version: string; p_user_agent?: string }
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
