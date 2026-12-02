@@ -380,3 +380,55 @@ export const appendTracks = createServerFn({ method: "POST" })
       }
     },
   );
+
+/** Apply a saved Yoto display icon to every chapter and track on a user's card. */
+export const applyIconToPlaylist = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => {
+    const o = d as { cardId?: unknown; iconRef?: unknown };
+    if (typeof o?.cardId !== "string" || !o.cardId.trim() || o.cardId.length > 200) {
+      throw new Error("A playlist is required");
+    }
+    if (typeof o.iconRef !== "string" || !/^yoto:#[A-Za-z0-9_-]{1,200}$/.test(o.iconRef)) {
+      throw new Error("A valid saved Yoto icon is required");
+    }
+    return { cardId: o.cardId, iconRef: o.iconRef };
+  })
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<{ success: boolean; trackCount?: number; error?: string }> => {
+      try {
+        const response = await yotoGetJson<Record<string, any>>(
+          context.userId,
+          `/content/${data.cardId}`,
+        );
+        const card = (response?.card ?? response) as Record<string, any>;
+        const chapters = Array.isArray(card?.content?.chapters) ? card.content.chapters : [];
+        let trackCount = 0;
+        const updated = chapters.map((chapter: any) => {
+          const tracks = Array.isArray(chapter?.tracks) ? chapter.tracks : [];
+          trackCount += tracks.length;
+          return {
+            ...chapter,
+            display: { ...(chapter?.display ?? {}), icon16x16: data.iconRef },
+            tracks: tracks.map((track: any) => ({
+              ...track,
+              display: { ...(track?.display ?? {}), icon16x16: data.iconRef },
+            })),
+          };
+        });
+        const title = card?.metadata?.title ?? card?.title ?? "Untitled";
+        await yotoPost(context.userId, "/content", {
+          cardId: data.cardId,
+          title,
+          content: { ...(card?.content ?? {}), chapters: updated },
+          metadata: card?.metadata ?? { title },
+        });
+        return { success: true, trackCount };
+      } catch (e) {
+        return { success: false, error: e instanceof Error ? e.message : "Unknown error" };
+      }
+    },
+  );

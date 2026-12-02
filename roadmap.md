@@ -1,5 +1,10 @@
 # Roadmap
 
+- [ ] Add printable MYO card label PDFs with tracklist backs and layout tests
+- [ ] Upgrade Podcasts with latest-episode selection and direct Yoto card creation
+- [ ] Upgrade Pixel Icons with player preview, animation export, undo, and playlist application
+- [ ] Verify all three creator features on desktop and mobile
+
 - [x] Remove AI Yoto and Membership from app navigation
 - [ ] Repair Public Playlists browsing, publishing, playback, and Add to My Playlists; verify signed in
 

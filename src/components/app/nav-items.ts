@@ -15,6 +15,7 @@ import {
   Globe,
   MessagesSquare,
   Mail,
+  Printer,
 } from "lucide-react";
 
 export const NAV_ITEMS = [
@@ -23,6 +24,7 @@ export const NAV_ITEMS = [
   { to: "/tools", label: "Tools", icon: Wrench },
   { to: "/audio", label: "Audio Playground", icon: AudioWaveform },
   { to: "/playlists", label: "Playlists", icon: ListMusic },
+  { to: "/card-labels", label: "Card Labels", icon: Printer },
   { to: "/public-playlists", label: "Public Playlists", icon: Globe },
   { to: "/podcasts", label: "Podcasts", icon: Podcast },
   { to: "/converter", label: "Converter", icon: Repeat },

@@ -17,6 +17,7 @@ import { Route as AuthenticatedAiYotoRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedAlarmsRouteImport } from './routes/_authenticated/alarms'
 import { Route as AuthenticatedAudioRouteImport } from './routes/_authenticated/audio'
 import { Route as AuthenticatedBedtimeRouteImport } from './routes/_authenticated/bedtime'
+import { Route as AuthenticatedCardLabelsRouteImport } from './routes/_authenticated/card-labels'
 import { Route as AuthenticatedConverterRouteImport } from './routes/_authenticated/converter'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedEmailUsersRouteImport } from './routes/_authenticated/email-users'
@@ -75,6 +76,11 @@ const AuthenticatedAudioRoute = AuthenticatedAudioRouteImport.update({
 const AuthenticatedBedtimeRoute = AuthenticatedBedtimeRouteImport.update({
   id: '/bedtime',
   path: '/bedtime',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCardLabelsRoute = AuthenticatedCardLabelsRouteImport.update({
+  id: '/card-labels',
+  path: '/card-labels',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedConverterRoute = AuthenticatedConverterRouteImport.update({
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/alarms': typeof AuthenticatedAlarmsRoute
   '/audio': typeof AuthenticatedAudioRoute
   '/bedtime': typeof AuthenticatedBedtimeRoute
+  '/card-labels': typeof AuthenticatedCardLabelsRoute
   '/converter': typeof AuthenticatedConverterRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/email-users': typeof AuthenticatedEmailUsersRoute
@@ -220,6 +227,7 @@ export interface FileRoutesByTo {
   '/alarms': typeof AuthenticatedAlarmsRoute
   '/audio': typeof AuthenticatedAudioRoute
   '/bedtime': typeof AuthenticatedBedtimeRoute
+  '/card-labels': typeof AuthenticatedCardLabelsRoute
   '/converter': typeof AuthenticatedConverterRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/email-users': typeof AuthenticatedEmailUsersRoute
@@ -251,6 +259,7 @@ export interface FileRoutesById {
   '/_authenticated/alarms': typeof AuthenticatedAlarmsRoute
   '/_authenticated/audio': typeof AuthenticatedAudioRoute
   '/_authenticated/bedtime': typeof AuthenticatedBedtimeRoute
+  '/_authenticated/card-labels': typeof AuthenticatedCardLabelsRoute
   '/_authenticated/converter': typeof AuthenticatedConverterRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/email-users': typeof AuthenticatedEmailUsersRoute
@@ -282,6 +291,7 @@ export interface FileRouteTypes {
     | '/alarms'
     | '/audio'
     | '/bedtime'
+    | '/card-labels'
     | '/converter'
     | '/dashboard'
     | '/email-users'
@@ -311,6 +321,7 @@ export interface FileRouteTypes {
     | '/alarms'
     | '/audio'
     | '/bedtime'
+    | '/card-labels'
     | '/converter'
     | '/dashboard'
     | '/email-users'
@@ -341,6 +352,7 @@ export interface FileRouteTypes {
     | '/_authenticated/alarms'
     | '/_authenticated/audio'
     | '/_authenticated/bedtime'
+    | '/_authenticated/card-labels'
     | '/_authenticated/converter'
     | '/_authenticated/dashboard'
     | '/_authenticated/email-users'
@@ -430,6 +442,13 @@ declare module '@tanstack/react-router' {
       path: '/bedtime'
       fullPath: '/bedtime'
       preLoaderRoute: typeof AuthenticatedBedtimeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/card-labels': {
+      id: '/_authenticated/card-labels'
+      path: '/card-labels'
+      fullPath: '/card-labels'
+      preLoaderRoute: typeof AuthenticatedCardLabelsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/converter': {
@@ -581,6 +600,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAlarmsRoute: typeof AuthenticatedAlarmsRoute
   AuthenticatedAudioRoute: typeof AuthenticatedAudioRoute
   AuthenticatedBedtimeRoute: typeof AuthenticatedBedtimeRoute
+  AuthenticatedCardLabelsRoute: typeof AuthenticatedCardLabelsRoute
   AuthenticatedConverterRoute: typeof AuthenticatedConverterRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedEmailUsersRoute: typeof AuthenticatedEmailUsersRoute
@@ -604,6 +624,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAlarmsRoute: AuthenticatedAlarmsRoute,
   AuthenticatedAudioRoute: AuthenticatedAudioRoute,
   AuthenticatedBedtimeRoute: AuthenticatedBedtimeRoute,
+  AuthenticatedCardLabelsRoute: AuthenticatedCardLabelsRoute,
   AuthenticatedConverterRoute: AuthenticatedConverterRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedEmailUsersRoute: AuthenticatedEmailUsersRoute,

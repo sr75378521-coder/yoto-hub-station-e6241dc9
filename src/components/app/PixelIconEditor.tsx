@@ -1,25 +1,41 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Brush,
+  Copy,
+  Download,
   Eraser,
   Image as ImageIcon,
+  ListMusic,
   Loader2,
+  Monitor,
   Pipette,
   Play,
   Plus,
   Save,
   Square,
   Trash2,
+  Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { downloadBlob } from "@/lib/download";
+import { getPlaylistsData } from "@/lib/players.functions";
 import { uploadIcon } from "@/lib/yoto/icons.functions";
+import { applyIconToPlaylist } from "@/lib/yoto/myo.functions";
 
 const SIZE = 16;
 const CELLS = SIZE * SIZE;
@@ -64,6 +80,19 @@ function frameToPngDataUrl(frame: Frame, scale = 1): string {
   return canvas.toDataURL("image/png");
 }
 
+function frameToRgba(frame: Frame): Uint8ClampedArray {
+  const canvas = document.createElement("canvas");
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+  const ctx = canvas.getContext("2d")!;
+  frame.forEach((color, index) => {
+    if (!color) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(index % SIZE, Math.floor(index / SIZE), 1, 1);
+  });
+  return ctx.getImageData(0, 0, SIZE, SIZE).data;
+}
+
 async function imageFileToFrame(file: File): Promise<Frame> {
   const url = URL.createObjectURL(file);
   try {
@@ -92,6 +121,15 @@ async function imageFileToFrame(file: File): Promise<Frame> {
   }
 }
 
+function safeFilename(name: string): string {
+  return (
+    name
+      .trim()
+      .replace(/[^a-z0-9_-]+/gi, "-")
+      .replace(/^-+|-+$/g, "") || "my-icon"
+  );
+}
+
 export function PixelIconEditor({
   onSaved,
   compact = false,
@@ -101,18 +139,46 @@ export function PixelIconEditor({
 }) {
   const qc = useQueryClient();
   const doUploadIcon = useServerFn(uploadIcon);
+  const doApplyIcon = useServerFn(applyIconToPlaylist);
+  const fetchPlaylists = useServerFn(getPlaylistsData);
   const importRef = useRef<HTMLInputElement>(null);
 
   const [frames, setFrames] = useState<Frame[]>([blankFrame()]);
+  const [history, setHistory] = useState<Frame[][]>([]);
   const [active, setActive] = useState(0);
   const [color, setColor] = useState(PALETTE[10]!);
   const [tool, setTool] = useState<"brush" | "eraser" | "picker">("brush");
   const [name, setName] = useState("my-icon");
   const [saving, setSaving] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [fps, setFps] = useState(5);
+  const [savedRef, setSavedRef] = useState("");
+  const [playlistId, setPlaylistId] = useState("");
+  const [applying, setApplying] = useState(false);
   const painting = useRef(false);
 
   const frame = frames[active] ?? blankFrame();
+  const { data: playlistData } = useQuery({
+    queryKey: ["playlists"],
+    queryFn: () => fetchPlaylists(),
+    enabled: Boolean(savedRef),
+    staleTime: 60_000,
+  });
+  const editablePlaylists = (playlistData?.playlists ?? []).filter(
+    (playlist) => playlist.isEditable,
+  );
+
+  const checkpoint = useCallback(() => {
+    setHistory((current) => [...current.slice(-29), frames.map((item) => [...item])]);
+  }, [frames]);
+
+  const undo = () => {
+    const previous = history.at(-1);
+    if (!previous) return;
+    setFrames(previous);
+    setHistory((current) => current.slice(0, -1));
+    setActive((current) => Math.min(current, previous.length - 1));
+  };
 
   useEffect(() => {
     const up = () => (painting.current = false);
@@ -122,16 +188,16 @@ export function PixelIconEditor({
 
   useEffect(() => {
     if (!playing || frames.length < 2) return;
-    const id = setInterval(() => setActive((a) => (a + 1) % frames.length), 300);
+    const id = setInterval(() => setActive((current) => (current + 1) % frames.length), 1000 / fps);
     return () => clearInterval(id);
-  }, [playing, frames.length]);
+  }, [playing, frames.length, fps]);
 
   const paint = useCallback(
     (index: number) => {
       setFrames((prev) =>
-        prev.map((f, fi) => {
-          if (fi !== active) return f;
-          const next = [...f];
+        prev.map((item, frameIndex) => {
+          if (frameIndex !== active) return item;
+          const next = [...item];
           next[index] = tool === "eraser" ? EMPTY : color;
           return next;
         }),
@@ -142,11 +208,12 @@ export function PixelIconEditor({
 
   const handleCell = (index: number) => {
     if (tool === "picker") {
-      const c = frame[index];
-      if (c) setColor(c);
+      const picked = frame[index];
+      if (picked) setColor(picked);
       setTool("brush");
       return;
     }
+    checkpoint();
     paint(index);
   };
 
@@ -156,11 +223,12 @@ export function PixelIconEditor({
     const file = files?.[0];
     if (!file) return;
     try {
-      const f = await imageFileToFrame(file);
-      setFrames((prev) => prev.map((x, i) => (i === active ? f : x)));
+      const imported = await imageFileToFrame(file);
+      checkpoint();
+      setFrames((prev) => prev.map((item, index) => (index === active ? imported : item)));
       toast.success("Converted to 16×16 pixel art");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Import failed");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Import failed");
     } finally {
       if (importRef.current) importRef.current.value = "";
     }
@@ -169,27 +237,75 @@ export function PixelIconEditor({
   const save = async () => {
     setSaving(true);
     try {
+      let firstRef = "";
       for (let i = 0; i < frames.length; i++) {
         const dataUrl = frameToPngDataUrl(frames[i]!, 1);
         const blob = await (await fetch(dataUrl)).blob();
-        const fname = frames.length > 1 ? `${name}-${i + 1}.png` : `${name}.png`;
-        const fd = new FormData();
-        fd.append("file", new File([blob], fname, { type: "image/png" }));
-        const res = await doUploadIcon({ data: fd });
-        if (!res.success || !res.icon) {
-          toast.error(res.error ?? "Couldn't save icon");
-          return;
-        }
-        if (i === 0) onSaved?.(res.icon.ref);
+        const filename = frames.length > 1 ? `${name}-${i + 1}.png` : `${name}.png`;
+        const form = new FormData();
+        form.append("file", new File([blob], filename, { type: "image/png" }));
+        const result = await doUploadIcon({ data: form });
+        if (!result.success || !result.icon) throw new Error(result.error ?? "Couldn't save icon");
+        if (i === 0) firstRef = result.icon.ref;
       }
+      setSavedRef(firstRef);
+      onSaved?.(firstRef);
       toast.success(
         frames.length > 1
           ? `Saved ${frames.length} frames to your Yoto icons`
           : "Saved to your Yoto icons",
       );
       await qc.invalidateQueries({ queryKey: ["yoto-icons"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't save icon");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const downloadPng = async () => {
+    const blob = await (await fetch(frameToPngDataUrl(frame, 16))).blob();
+    downloadBlob(blob, `${safeFilename(name)}.png`);
+  };
+
+  const downloadGif = async () => {
+    if (frames.length < 2) {
+      await downloadPng();
+      return;
+    }
+    const { GIFEncoder, applyPalette, quantize } = await import("gifenc");
+    const gif = GIFEncoder();
+    for (const item of frames) {
+      const data = frameToRgba(item);
+      const palette = quantize(data, 256);
+      const indexed = applyPalette(data, palette);
+      gif.writeFrame(indexed, SIZE, SIZE, {
+        palette,
+        delay: Math.round(1000 / fps),
+        repeat: 0,
+      });
+    }
+    gif.finish();
+    downloadBlob(
+      new Blob([gif.bytes() as BlobPart], { type: "image/gif" }),
+      `${safeFilename(name)}.gif`,
+    );
+    toast.success("Animated GIF downloaded");
+  };
+
+  const applyToPlaylist = async () => {
+    if (!savedRef || !playlistId) return;
+    setApplying(true);
+    try {
+      const result = await doApplyIcon({ data: { cardId: playlistId, iconRef: savedRef } });
+      if (!result.success) throw new Error(result.error ?? "Could not update that playlist");
+      toast.success(`Icon added to ${result.trackCount ?? 0} tracks`);
+      await qc.invalidateQueries({ queryKey: ["playlist-details", playlistId] });
+      await qc.invalidateQueries({ queryKey: ["card-edit", playlistId] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update that playlist");
+    } finally {
+      setApplying(false);
     }
   };
 
@@ -204,57 +320,68 @@ export function PixelIconEditor({
       <Card className={compact ? "border-none shadow-none" : undefined}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <Brush className="size-4 text-primary" /> Pixel art icon creator
+            <Brush className="size-4 text-primary" /> Pixel art &amp; animation studio
           </CardTitle>
           <CardDescription>
-            Paint a 16×16 icon, animate it across frames, then save it to your Yoto account.
+            Draw or convert a 16×16 icon, preview it on a player, animate it, then save or export
+            it.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="flex flex-col gap-5 lg:flex-row">
-            {/* Canvas */}
+          <div className="flex flex-col gap-5 xl:flex-row">
             <div
               className="grid aspect-square w-full max-w-sm shrink-0 select-none overflow-hidden rounded-2xl border-2 border-border bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:16px_16px]"
               style={{ gridTemplateColumns: `repeat(${SIZE}, minmax(0, 1fr))` }}
               onPointerDown={() => (painting.current = true)}
             >
-              {frame.map((c, i) => (
+              {frame.map((cellColor, index) => (
                 <button
-                  key={i}
+                  key={index}
                   type="button"
-                  aria-label={`pixel ${i}`}
+                  aria-label={`pixel ${index}`}
                   className="border-[0.5px] border-border/25"
-                  style={c ? { backgroundColor: c } : undefined}
-                  onPointerDown={() => handleCell(i)}
-                  onPointerEnter={() => painting.current && tool !== "picker" && paint(i)}
+                  style={cellColor ? { backgroundColor: cellColor } : undefined}
+                  onPointerDown={() => handleCell(index)}
+                  onPointerEnter={() => painting.current && tool !== "picker" && paint(index)}
                 />
               ))}
             </div>
 
             <div className="flex-1 space-y-4">
               <div className="flex flex-wrap items-center gap-2">
-                {tools.map((t) => (
-                  <Tooltip key={t.id}>
+                {tools.map((item) => (
+                  <Tooltip key={item.id}>
                     <TooltipTrigger asChild>
                       <Button
                         size="icon"
-                        variant={tool === t.id ? "default" : "outline"}
-                        onClick={() => setTool(t.id)}
+                        variant={tool === item.id ? "default" : "outline"}
+                        onClick={() => setTool(item.id)}
                       >
-                        <t.icon className="size-4" />
+                        <item.icon className="size-4" />
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>{t.label}</TooltipContent>
+                    <TooltipContent>{item.label}</TooltipContent>
                   </Tooltip>
                 ))}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button size="icon" variant="outline" disabled={!history.length} onClick={undo}>
+                      <Undo2 className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Undo</TooltipContent>
+                </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
                       size="icon"
                       variant="outline"
-                      onClick={() =>
-                        setFrames((prev) => prev.map((f, i) => (i === active ? blankFrame() : f)))
-                      }
+                      onClick={() => {
+                        checkpoint();
+                        setFrames((prev) =>
+                          prev.map((item, index) => (index === active ? blankFrame() : item)),
+                        );
+                      }}
                     >
                       <Square className="size-4" />
                     </Button>
@@ -266,24 +393,19 @@ export function PixelIconEditor({
                   type="file"
                   accept="image/*"
                   className="hidden"
-                  onChange={(e) => void handleImport(e.target.files)}
+                  onChange={(event) => void handleImport(event.target.files)}
                 />
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button size="sm" variant="outline" onClick={() => importRef.current?.click()}>
-                      <ImageIcon className="size-4" /> Image → pixels
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Drop in any image to auto-convert to 16×16</TooltipContent>
-                </Tooltip>
+                <Button size="sm" variant="outline" onClick={() => importRef.current?.click()}>
+                  <ImageIcon className="size-4" /> Image → pixels
+                </Button>
               </div>
 
               <div
                 className="rounded-2xl border-2 border-dashed border-border p-4 text-center text-xs text-muted-foreground"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  void handleImport(e.dataTransfer.files);
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  void handleImport(event.dataTransfer.files);
                 }}
               >
                 Drag an image here to convert it into pixel art
@@ -292,69 +414,81 @@ export function PixelIconEditor({
               <div className="space-y-2">
                 <Label className="text-xs">Palette</Label>
                 <div className="flex flex-wrap gap-1.5">
-                  {PALETTE.map((c) => (
+                  {PALETTE.map((paletteColor) => (
                     <button
-                      key={c}
+                      key={paletteColor}
                       type="button"
-                      aria-label={c}
+                      aria-label={paletteColor}
                       onClick={() => {
-                        setColor(c);
+                        setColor(paletteColor);
                         setTool("brush");
                       }}
                       className={`size-6 rounded-md border-2 transition hover:scale-110 ${
-                        color === c ? "border-primary" : "border-border/60"
+                        color === paletteColor ? "border-primary" : "border-border/60"
                       }`}
-                      style={{ backgroundColor: c }}
+                      style={{ backgroundColor: paletteColor }}
                     />
                   ))}
                   <input
                     type="color"
                     value={color}
-                    onChange={(e) => setColor(e.target.value)}
+                    onChange={(event) => setColor(event.target.value)}
                     className="size-6 cursor-pointer rounded-md border-2 border-border/60 bg-transparent p-0"
                     aria-label="Custom color"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
-                <img
-                  src={preview}
-                  alt="Icon preview"
-                  className="pixel-icon size-16 rounded-xl border border-border bg-secondary/60"
-                />
-                <div className="flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-40 flex-1 space-y-1.5">
                   <Label htmlFor="icon-name" className="text-xs">
                     Icon name
                   </Label>
                   <Input
                     id="icon-name"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="h-9"
+                    onChange={(event) => setName(event.target.value)}
                   />
                 </div>
-                <Button onClick={save} disabled={saving}>
+                <Button onClick={() => void save()} disabled={saving || !name.trim()}>
                   {saving ? (
                     <Loader2 className="size-4 animate-spin" />
                   ) : (
                     <Save className="size-4" />
                   )}
-                  Save
+                  Save to Yoto
                 </Button>
               </div>
             </div>
+
+            <div className="flex shrink-0 flex-col items-center justify-center rounded-3xl border border-primary/20 bg-primary/10 p-5 xl:w-56">
+              <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                <Monitor className="size-4" /> Live player preview
+              </div>
+              <div className="rounded-[2rem] border-8 border-primary/20 bg-card p-5 shadow-lg">
+                <div className="flex size-32 items-center justify-center rounded-xl border-4 border-border bg-background p-4">
+                  <img
+                    src={preview}
+                    alt="Current icon on the player screen"
+                    className="pixel-icon size-full"
+                  />
+                </div>
+                <div className="mx-auto mt-4 h-2 w-14 rounded-full bg-muted" />
+              </div>
+              <p className="mt-3 text-center text-[11px] text-muted-foreground">
+                16 × 16 pixels · frame {active + 1}
+              </p>
+            </div>
           </div>
 
-          {/* Frames timeline */}
-          <div className="space-y-2 border-t border-border/60 pt-4">
-            <div className="flex items-center justify-between">
+          <div className="space-y-3 border-t border-border/60 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <Label className="text-xs">Animation frames</Label>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant={playing ? "default" : "outline"}
-                  onClick={() => setPlaying((p) => !p)}
+                  onClick={() => setPlaying((value) => !value)}
                   disabled={frames.length < 2}
                 >
                   <Play className="size-4" /> {playing ? "Stop" : "Preview"}
@@ -363,38 +497,77 @@ export function PixelIconEditor({
                   size="sm"
                   variant="outline"
                   onClick={() => {
+                    checkpoint();
                     setFrames((prev) => [...prev, [...(prev[active] ?? blankFrame())]]);
                     setActive(frames.length);
                   }}
                 >
-                  <Plus className="size-4" /> Add frame
+                  <Copy className="size-4" /> Duplicate frame
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    checkpoint();
+                    setFrames((prev) => [...prev, blankFrame()]);
+                    setActive(frames.length);
+                  }}
+                >
+                  <Plus className="size-4" /> Blank frame
                 </Button>
               </div>
             </div>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="min-w-48 flex-1 space-y-1.5">
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Animation speed</span>
+                  <span>{fps} frames/sec</span>
+                </div>
+                <Slider
+                  value={[fps]}
+                  min={1}
+                  max={12}
+                  step={1}
+                  onValueChange={([value]) => setFps(value ?? 5)}
+                />
+              </div>
+              <Button size="sm" variant="outline" onClick={() => void downloadPng()}>
+                <Download className="size-4" /> PNG
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={frames.length < 2}
+                onClick={() => void downloadGif()}
+              >
+                <Download className="size-4" /> Animated GIF
+              </Button>
+            </div>
             <div className="flex flex-wrap gap-2">
-              {frames.map((f, i) => (
-                <div key={i} className="relative">
+              {frames.map((item, index) => (
+                <div key={index} className="relative">
                   <button
                     type="button"
-                    onClick={() => setActive(i)}
+                    onClick={() => setActive(index)}
                     className={`flex size-14 items-center justify-center rounded-xl border-2 bg-secondary/60 ${
-                      i === active ? "border-primary" : "border-transparent"
+                      index === active ? "border-primary" : "border-transparent"
                     }`}
                   >
                     <img
-                      src={frameToPngDataUrl(f, 4)}
-                      alt={`Frame ${i + 1}`}
+                      src={frameToPngDataUrl(item, 4)}
+                      alt={`Frame ${index + 1}`}
                       className="pixel-icon size-10"
                     />
                   </button>
                   {frames.length > 1 && (
                     <button
                       type="button"
-                      aria-label="Delete frame"
+                      aria-label={`Delete frame ${index + 1}`}
                       className="absolute -right-1 -top-1 rounded-full bg-destructive p-0.5 text-destructive-foreground"
                       onClick={() => {
-                        setFrames((prev) => prev.filter((_, x) => x !== i));
-                        setActive((a) => Math.max(0, a - (i <= a ? 1 : 0)));
+                        checkpoint();
+                        setFrames((prev) => prev.filter((_, frameIndex) => frameIndex !== index));
+                        setActive((current) => Math.max(0, current - (index <= current ? 1 : 0)));
                       }}
                     >
                       <Trash2 className="size-3" />
@@ -404,6 +577,49 @@ export function PixelIconEditor({
               ))}
             </div>
           </div>
+
+          {savedRef && (
+            <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <ListMusic className="size-4 text-primary" /> Add this icon to a playlist
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Apply your saved icon to every track. You can still change individual tracks later
+                in the playlist editor.
+              </p>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <Select value={playlistId} onValueChange={setPlaylistId}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Choose a playlist" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {editablePlaylists.map((playlist) => (
+                      <SelectItem key={playlist.playlistId} value={playlist.playlistId}>
+                        {playlist.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  className="shrink-0"
+                  disabled={!playlistId || applying}
+                  onClick={() => void applyToPlaylist()}
+                >
+                  {applying ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <ListMusic className="size-4" />
+                  )}
+                  Apply to all tracks
+                </Button>
+              </div>
+              {playlistData && !editablePlaylists.length && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  No editable MYO playlists found.
+                </p>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
     </TooltipProvider>

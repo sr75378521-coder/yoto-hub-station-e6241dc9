@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckSquare, ChevronDown, Download, Loader2, Mic, Search, Square, X } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  CheckSquare,
+  ChevronDown,
+  Download,
+  ListMusic,
+  Loader2,
+  Mic,
+  Search,
+  Square,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatBytes } from "@/lib/download";
@@ -7,6 +20,8 @@ import type { EpisodeResult, PodcastResult } from "@/routes/api/public/podcast";
 import { cn } from "@/lib/utils";
 import { downloadBlob } from "@/lib/download";
 import { Zip, ZipPassThrough } from "fflate";
+import { saveCard, uploadCover, uploadTrack, type EditableTrack } from "@/lib/yoto/myo.functions";
+import { toast } from "sonner";
 
 const API = "/api/public/podcast";
 const mediaUrl = (u: string) => `${API}?mode=media&url=${encodeURIComponent(u)}`;
@@ -40,7 +55,7 @@ async function searchPodcasts(q: string, limit: number): Promise<PodcastResult[]
 }
 
 type DlState = {
-  status: "pending" | "downloading" | "done" | "error";
+  status: "pending" | "downloading" | "uploading" | "done" | "error";
   progress: number;
   error?: string | undefined;
 };
@@ -97,10 +112,12 @@ export function PodcastImport({
   onImport,
   disabled,
   alwaysOpen,
+  enableYoto = false,
 }: {
   onImport?: (files: File[]) => void;
   disabled?: boolean | undefined;
   alwaysOpen?: boolean | undefined;
+  enableYoto?: boolean | undefined;
 }) {
   const [openState, setOpen] = useState(false);
   const open = alwaysOpen || openState;
@@ -117,6 +134,11 @@ export function PodcastImport({
   const [error, setError] = useState<string | null>(null);
   const cancelRef = useRef(false);
   const [featured, setFeatured] = useState<PodcastResult[]>([]);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const doUploadTrack = useServerFn(uploadTrack);
+  const doUploadCover = useServerFn(uploadCover);
+  const doSaveCard = useServerFn(saveCard);
 
   useEffect(() => {
     let alive = true;
@@ -347,6 +369,126 @@ export function PodcastImport({
     setRunning(false);
   };
 
+  const selectLatest = (count: number) => {
+    setSelected(new Set(episodes.slice(0, count).map((episode) => episode.guid)));
+  };
+
+  const createYotoCard = async () => {
+    if (!show || !chosen.length || running) return;
+    cancelRef.current = false;
+    setRunning(true);
+    setError(null);
+    setStates(
+      Object.fromEntries(
+        chosen.map((episode) => [episode.guid, { status: "pending", progress: 0 } as DlState]),
+      ),
+    );
+
+    const uploaded: EditableTrack[] = [];
+    let failed = 0;
+    try {
+      for (const episode of chosen) {
+        if (cancelRef.current) {
+          toast.info("Stopped. No playlist was created.");
+          return;
+        }
+        try {
+          const blob = await fetchEpisode(episode);
+          setStates((current) => ({
+            ...current,
+            [episode.guid]: { status: "uploading", progress: 0.95 },
+          }));
+          const file = new File([blob], safeName(episode.title, episode.url), {
+            type: blob.type || episode.type || "audio/mpeg",
+          });
+          const form = new FormData();
+          form.append("file", file);
+          const result = await doUploadTrack({ data: form });
+          if (!result.success || !result.track) {
+            throw new Error(result.error ?? "Yoto upload failed");
+          }
+          uploaded.push({ ...result.track, title: episode.title });
+          setStates((current) => ({
+            ...current,
+            [episode.guid]: { status: "done", progress: 1 },
+          }));
+        } catch (error) {
+          failed++;
+          setStates((current) => ({
+            ...current,
+            [episode.guid]: {
+              status: "error",
+              progress: 0,
+              error: error instanceof Error ? error.message : "Upload failed",
+            },
+          }));
+        }
+      }
+
+      if (!uploaded.length) throw new Error("None of the selected episodes could be uploaded");
+
+      let coverUrl = "";
+      if (show.artwork) {
+        try {
+          let response: Response;
+          try {
+            response = await fetch(show.artwork);
+            if (!response.ok) throw new Error("Cover needs relay");
+          } catch {
+            response = await fetch(mediaUrl(show.artwork));
+          }
+          if (response.ok) {
+            const blob = await response.blob();
+            const form = new FormData();
+            form.append(
+              "file",
+              new File([blob], "podcast-cover.jpg", { type: blob.type || "image/jpeg" }),
+            );
+            const result = await doUploadCover({ data: form });
+            if (result.success) coverUrl = result.url ?? "";
+          }
+        } catch {
+          // Artwork is helpful but should never block the episode playlist.
+        }
+      }
+
+      const result = await doSaveCard({
+        data: {
+          title: show.title,
+          description: `${uploaded.length} podcast episode${uploaded.length === 1 ? "" : "s"} added with Yoto Control Center`,
+          cover: coverUrl,
+          author: show.author,
+          chapters: uploaded.map((track, index) => ({
+            key: String(index + 1).padStart(2, "0"),
+            title: track.title,
+            tracks: [track],
+          })),
+        },
+      });
+      if (!result.success || !result.cardId) {
+        throw new Error(result.error ?? "Yoto could not create the playlist");
+      }
+
+      await queryClient.invalidateQueries({ queryKey: ["playlists"] });
+      if (failed) {
+        toast.warning(`Card created with ${uploaded.length} episodes; ${failed} failed`);
+      } else {
+        toast.success(`Created “${show.title}” with ${uploaded.length} episodes`);
+      }
+      await navigate({
+        to: "/playlists/$playlistId",
+        params: { playlistId: result.cardId },
+        search: { mode: "edit" },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not create the Yoto card";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setRunning(false);
+    }
+  };
+
   const doneCount = Object.values(states).filter((s) => s.status === "done").length;
 
   return (
@@ -535,6 +677,16 @@ export function PodcastImport({
                       </Button>
                     )
                   )}
+                  {!running && enableYoto && (
+                    <Button
+                      size="sm"
+                      disabled={!selected.size}
+                      onClick={() => void createYotoCard()}
+                      title="Upload the selected episodes and create a playlist in your Yoto account"
+                    >
+                      <ListMusic className="h-3.5 w-3.5" /> Create Yoto card
+                    </Button>
+                  )}
                   {!running && (
                     <Button
                       size="sm"
@@ -548,6 +700,30 @@ export function PodcastImport({
                 </div>
               </div>
 
+              {!loadingFeed && episodes.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-2.5">
+                  <span className="mr-1 text-xs text-muted-foreground">Quick pick:</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={running}
+                    onClick={() => selectLatest(5)}
+                  >
+                    Latest 5
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={running}
+                    onClick={() => selectLatest(10)}
+                  >
+                    Latest 10
+                  </Button>
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    Newest episodes are listed first in most feeds
+                  </span>
+                </div>
+              )}
               {!loadingFeed && episodes.length > 0 && (
                 <div className="flex items-center gap-2 border-t border-border px-4 py-2.5">
                   <Search className="h-3.5 w-3.5 text-muted-foreground" />
@@ -617,7 +793,7 @@ export function PodcastImport({
                               <span className="text-destructive">· {st.error}</span>
                             )}
                           </div>
-                          {st?.status === "downloading" && (
+                          {(st?.status === "downloading" || st?.status === "uploading") && (
                             <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-secondary">
                               <div
                                 className="bar-shimmer animate-shimmer h-full rounded-full transition-[width] duration-300"
@@ -627,10 +803,12 @@ export function PodcastImport({
                           )}
                         </div>
                         <div className="font-mono text-xs">
-                          {st?.status === "downloading" && (
+                          {(st?.status === "downloading" || st?.status === "uploading") && (
                             <span className="flex items-center gap-1.5 text-primary">
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />{" "}
-                              {Math.round(st.progress * 100)}%
+                              {st.status === "uploading"
+                                ? "uploading"
+                                : `${Math.round(st.progress * 100)}%`}
                             </span>
                           )}
                           {st?.status === "done" && <span className="text-success">added</span>}

@@ -6,9 +6,15 @@ export const Route = createFileRoute("/_authenticated/podcasts")({
   head: () => ({
     meta: [
       { title: "Podcasts · Yoto Control Center" },
-      { name: "description", content: "Search podcasts and download episodes as a ZIP." },
+      {
+        name: "description",
+        content: "Search podcasts, download episodes, or turn them into a Yoto MYO card.",
+      },
       { property: "og:title", content: "Podcasts · Yoto Control Center" },
-      { property: "og:description", content: "Search podcasts and download episodes as a ZIP." },
+      {
+        property: "og:description",
+        content: "Build a ready-to-play Yoto card from your favourite podcast episodes.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -16,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/podcasts")({
   component: () => (
     <AppShell title="Podcasts">
       <div className="mx-auto max-w-4xl">
-        <PodcastImport alwaysOpen />
+        <PodcastImport alwaysOpen enableYoto />
       </div>
     </AppShell>
   ),
