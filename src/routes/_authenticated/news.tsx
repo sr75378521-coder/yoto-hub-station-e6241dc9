@@ -8,7 +8,7 @@ import {
   Trash2,
   Edit3,
   Calendar,
-  Sparkles,
+  Heart,
   Loader2,
   Clock,
   MessageCircle,
@@ -60,8 +60,16 @@ export const Route = createFileRoute("/_authenticated/news")({
       { title: "Community · Yoto Control Center" },
       {
         name: "description",
-        content: "Community discussions, tips, and feature announcements.",
+        content:
+          "Connect with Yoto families, share card ideas, ask questions, and discover community tips.",
       },
+      { property: "og:title", content: "Community · Yoto Control Center" },
+      {
+        property: "og:description",
+        content: "A welcoming space for Yoto families to share ideas, questions, and tips.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: CommunityPage,
@@ -78,6 +86,7 @@ function CommunityPage() {
   const [body, setBody] = useState("");
   const [pinned, setPinned] = useState(false);
   const [error, setError] = useState("");
+  const [expandedPosts, setExpandedPosts] = useState<Record<string, boolean>>({});
 
   // Profile modal state
   const [profileName, setProfileName] = useState("");
@@ -209,62 +218,91 @@ function CommunityPage() {
 
   return (
     <AppShell title="Community">
-      <div className="mx-auto max-w-4xl space-y-6">
-        {/* Header Banner */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-primary/20 bg-card/60 p-6 shadow-sm backdrop-blur">
-          <div className="flex items-center gap-4">
-            <div className="relative">
-              {currentAvatar ? (
-                <img
-                  src={currentAvatar}
-                  alt={currentDisplayName}
-                  className="size-14 rounded-full object-cover border-2 border-primary/30"
-                />
-              ) : (
-                <div className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-lg border-2 border-primary/20">
-                  {currentDisplayName.slice(0, 2).toUpperCase()}
-                </div>
-              )}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold tracking-tight">{currentDisplayName}</h2>
-                {isAdmin && (
-                  <Badge variant="secondary" className="gap-1 text-xs">
-                    <ShieldCheck className="size-3 text-primary" /> Admin
-                  </Badge>
-                )}
+      <div className="community-space mx-auto max-w-6xl space-y-7">
+        <section
+          className="rounded-xl bg-community-banner px-5 py-7 text-community-banner-foreground sm:px-8 sm:py-9"
+          aria-labelledby="community-heading"
+        >
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-4">
+              <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-community-banner-foreground/10">
+                <Heart className="size-8" fill="currentColor" aria-hidden="true" />
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Share questions, tips, card ideas, and feedback with other Yoto families.
-              </p>
+              <div className="min-w-0">
+                <p className="mb-1 text-xs font-bold uppercase tracking-[0.18em]">
+                  Made for Yoto families
+                </p>
+                <h2 id="community-heading" className="text-3xl font-bold sm:text-4xl">
+                  Our community
+                </h2>
+              </div>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2">
             <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setProfileName(currentDisplayName);
-                setProfileAvatar(currentAvatar);
-                setProfileOpen(true);
-              }}
-            >
-              <User className="size-4 mr-1.5" /> Edit Profile
-            </Button>
-
-            <Button
-              size="sm"
               onClick={() => {
                 resetForm();
                 setDialogOpen(true);
               }}
-              className="gap-1.5 shadow-sm"
+              className="gap-2 rounded-lg bg-card text-foreground shadow-none hover:bg-card/90"
             >
               <Plus className="size-4" /> New Post
             </Button>
           </div>
+        </section>
+
+        <section className="space-y-2 px-1">
+          <h3 className="text-lg font-bold">Little ideas. Big adventures.</h3>
+          <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+            Ask a question, share a favourite card, or show us your latest creation. This is your
+            space to connect with other Yoto families.
+          </p>
+        </section>
+
+        <div className="flex flex-col gap-4 rounded-xl border border-border/60 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            {currentAvatar ? (
+              <img
+                src={currentAvatar}
+                alt={currentDisplayName}
+                className="size-10 shrink-0 rounded-full object-cover"
+              />
+            ) : (
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-community-banner text-community-banner-foreground text-sm font-bold">
+                {currentDisplayName.slice(0, 2).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="truncate text-sm font-bold">{currentDisplayName}</span>
+                {isAdmin && (
+                  <Badge variant="secondary" className="shrink-0 gap-1 text-xs">
+                    <ShieldCheck className="size-3" /> Admin
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Glad you’re here. Make yourself at home!
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2 rounded-lg"
+            onClick={() => {
+              setProfileName(currentDisplayName);
+              setProfileAvatar(currentAvatar);
+              setProfileOpen(true);
+            }}
+          >
+            <User className="size-4" /> Edit Profile
+          </Button>
+        </div>
+
+        <div className="flex flex-col gap-2 border-b border-border/70 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <h3 className="text-xl font-bold">Latest discussions</h3>
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <ShieldCheck className="size-3.5 shrink-0" /> New posts are reviewed by a moderator.
+          </p>
         </div>
 
         {/* Posts List */}
@@ -274,7 +312,7 @@ function CommunityPage() {
             <p className="mt-3 text-sm">Loading community posts...</p>
           </div>
         ) : posts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border/70 bg-card/30 p-12 text-center">
+          <div className="rounded-xl border border-dashed border-border bg-card px-6 py-16 text-center">
             <MessagesSquare className="mx-auto size-12 text-muted-foreground/40" />
             <h3 className="mt-4 text-lg font-semibold">No discussions yet</h3>
             <p className="mt-1 text-sm text-muted-foreground max-w-sm mx-auto">
@@ -291,32 +329,30 @@ function CommunityPage() {
             </Button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
             {posts.map((post) => {
               const isOwner = user?.id === post.author_id;
               const isPending = post.status === "pending";
 
               return (
-                <div
+                <article
                   key={post.id}
-                  className={`rounded-2xl border transition-all p-5 ${
-                    post.pinned
-                      ? "border-primary/40 bg-primary/[0.03] shadow-sm"
-                      : "border-border/70 bg-card/50"
+                  className={`min-w-0 rounded-xl border bg-card p-5 transition-shadow hover:shadow-sm ${
+                    post.pinned ? "border-community-banner" : "border-border/50"
                   }`}
                 >
                   {/* Status / Pinned Badges */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+                    <div className="flex min-w-0 items-center gap-2.5">
                       {/* Author Avatar */}
                       {post.author_avatar ? (
                         <img
                           src={post.author_avatar}
                           alt={post.author_name}
-                          className="size-8 rounded-full object-cover border border-border"
+                          className="size-9 shrink-0 rounded-full object-cover"
                         />
                       ) : (
-                        <div className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-primary text-xs font-semibold">
+                        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-community-banner text-community-banner-foreground text-xs font-semibold">
                           {(post.author_name || "M").slice(0, 2).toUpperCase()}
                         </div>
                       )}
@@ -337,7 +373,7 @@ function CommunityPage() {
                       {isPending && (
                         <Badge
                           variant="outline"
-                          className="border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400 gap-1 text-xs"
+                          className="border-border bg-muted text-muted-foreground gap-1 text-xs"
                         >
                           <Clock className="size-3" /> Pending Review
                         </Badge>
@@ -354,6 +390,7 @@ function CommunityPage() {
                               variant="ghost"
                               size="icon"
                               className="size-7"
+                              aria-label="Edit post"
                               onClick={() => handleEdit(post)}
                             >
                               <Edit3 className="size-3.5" />
@@ -362,6 +399,7 @@ function CommunityPage() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            aria-label="Delete post"
                             className="size-7 text-destructive hover:bg-destructive/10"
                             onClick={() => {
                               if (confirm("Delete this post?")) {
@@ -377,10 +415,29 @@ function CommunityPage() {
                   </div>
 
                   {/* Post Title & Content */}
-                  <h3 className="text-lg font-bold text-foreground">{post.title}</h3>
-                  <div className="mt-2 text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap">
+                  <h3 className="break-words text-xl font-bold leading-snug text-foreground">
+                    {post.title}
+                  </h3>
+                  <div
+                    id={`post-body-${post.id}`}
+                    className={`mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/80 ${expandedPosts[post.id] ? "" : "line-clamp-6"}`}
+                  >
                     {post.body}
                   </div>
+                  {(post.body.length > 240 || post.body.split("\n").length > 6) && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="mt-2 h-7 px-0 text-xs text-primary hover:bg-transparent"
+                      aria-expanded={!!expandedPosts[post.id]}
+                      aria-controls={`post-body-${post.id}`}
+                      onClick={() =>
+                        setExpandedPosts((prev) => ({ ...prev, [post.id]: !prev[post.id] }))
+                      }
+                    >
+                      {expandedPosts[post.id] ? "Read less" : "Read more"}
+                    </Button>
+                  )}
 
                   {/* Comments Section Toggle */}
                   {!isPending && (
@@ -413,7 +470,7 @@ function CommunityPage() {
                       )}
                     </div>
                   )}
-                </div>
+                </article>
               );
             })}
           </div>
@@ -472,7 +529,7 @@ function CommunityPage() {
                   onChange={(e) => setBody(e.target.value)}
                   rows={6}
                   maxLength={10000}
-                  className="mt-1 resize-y font-mono text-sm"
+                  className="mt-1 resize-y text-sm"
                   required
                 />
               </div>
@@ -484,7 +541,7 @@ function CommunityPage() {
                     id="pinned"
                     checked={pinned}
                     onChange={(e) => setPinned(e.target.checked)}
-                    className="size-4 rounded border-gray-300 text-primary focus:ring-primary"
+                    className="size-4 rounded border-input accent-primary focus:ring-primary"
                   />
                   <label htmlFor="pinned" className="text-sm font-medium cursor-pointer">
                     Pin this announcement to top

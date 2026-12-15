@@ -18,3 +18,5 @@
 - Transcription uses the shared segment duration and pricing helpers on both sides; persist exact clip boundaries so grouping remains accurate for new and legacy audio.
 - Use the typed AI Gateway SDK for transcription; preserve the selected model and completion validation to avoid changing quality when adjusting app credits.
 - Community audio reads require uploader ownership or an exact chapter path in the matching public playlist; folder membership alone must not expose unlisted files.
+
+- Community-specific colours live in semantic CSS tokens and layout stays scoped to the community page, so other screens keep their existing appearance.
