@@ -76,10 +76,10 @@ function addFront(doc: any, image: string | null, at: { x: number; y: number }) 
   doc.setLineWidth(0.2);
   doc.roundedRect(at.x, at.y, CARD_WIDTH_MM, CARD_HEIGHT_MM, 2, 2);
   if (image) {
-    doc.addImage(image, "JPEG", at.x + 2, at.y + 2, CARD_WIDTH_MM - 4, CARD_HEIGHT_MM - 4);
+    doc.addImage(image, "JPEG", at.x, at.y, CARD_WIDTH_MM, CARD_HEIGHT_MM);
   } else {
     doc.setFillColor(242, 242, 242);
-    doc.roundedRect(at.x + 2, at.y + 2, CARD_WIDTH_MM - 4, CARD_HEIGHT_MM - 4, 1.5, 1.5, "F");
+    doc.roundedRect(at.x, at.y, CARD_WIDTH_MM, CARD_HEIGHT_MM, 2, 2, "F");
   }
 }
 

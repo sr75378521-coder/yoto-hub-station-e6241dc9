@@ -324,6 +324,64 @@ export const getPlaylistDetails = createServerFn({ method: "GET" })
     }
   });
 
+export const getPlaylistArtworkData = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => {
+    const obj = d as { playlistId?: unknown };
+    if (typeof obj?.playlistId !== "string") throw new Error("playlistId required");
+    return { playlistId: obj.playlistId };
+  })
+  .handler(async ({ context, data }): Promise<string | null> => {
+    const response = await resolveCardRaw(context.userId, data.playlistId);
+    const card = response.card ?? response;
+    const cover =
+      card.metadata?.cover?.imageL ?? card.metadata?.cover?.imageM ?? card.metadata?.cover?.imageS;
+    if (typeof cover !== "string") return null;
+
+    const url = new URL(cover);
+    const allowedHosts = ["yotoplay.com", "yoto.com", "yoto.io", "cloudfront.net"];
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.port ||
+      !allowedHosts.some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`))
+    ) {
+      throw new Error("Playlist artwork uses an unsupported image host");
+    }
+
+    const imageResponse = await fetch(url, { redirect: "error" });
+    if (!imageResponse.ok)
+      throw new Error(`Could not load playlist artwork (${imageResponse.status})`);
+    const contentType = imageResponse.headers.get("content-type")?.split(";")[0]?.toLowerCase();
+    if (!contentType?.startsWith("image/")) throw new Error("Playlist artwork is not an image");
+
+    const contentLength = Number(imageResponse.headers.get("content-length"));
+    const maxBytes = 8 * 1024 * 1024;
+    if (contentLength > maxBytes) throw new Error("Playlist artwork is too large to print");
+    const reader = imageResponse.body?.getReader();
+    if (!reader) throw new Error("Could not read playlist artwork");
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        throw new Error("Playlist artwork is too large to print");
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return `data:${contentType};base64,${Buffer.from(bytes).toString("base64")}`;
+  });
+
 // Settings Types
 export interface UserSettings {
   theme?: string;
