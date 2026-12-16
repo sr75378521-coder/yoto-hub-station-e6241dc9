@@ -24,7 +24,11 @@ import {
   type PaperSize,
 } from "@/lib/card-labels/layout";
 import { createCardLabelPdf, type CardLabelData } from "@/lib/card-labels/create-card-label-pdf";
-import { getPlaylistDetails, getPlaylistsData } from "@/lib/players.functions";
+import {
+  getPlaylistArtworkData,
+  getPlaylistDetails,
+  getPlaylistsData,
+} from "@/lib/players.functions";
 
 export const Route = createFileRoute("/_authenticated/card-labels")({
   head: () => ({
@@ -49,6 +53,7 @@ export const Route = createFileRoute("/_authenticated/card-labels")({
 function CardLabelsPage() {
   const fetchPlaylists = useServerFn(getPlaylistsData);
   const fetchDetails = useServerFn(getPlaylistDetails);
+  const fetchArtwork = useServerFn(getPlaylistArtworkData);
   const { data, isLoading } = useQuery({
     queryKey: ["playlists"],
     queryFn: () => fetchPlaylists(),
@@ -88,6 +93,7 @@ function CardLabelsPage() {
         const result = await fetchDetails({ data: { playlistId: playlist.playlistId } });
         const raw = (result.playlist ?? {}) as any;
         const card = raw.card ?? raw;
+        const artwork = await fetchArtwork({ data: { playlistId: playlist.playlistId } });
         const chapters = Array.isArray(card.content?.chapters) ? card.content.chapters : [];
         const tracks = chapters.flatMap((chapter: any, chapterIndex: number) => {
           if (Array.isArray(chapter.tracks) && chapter.tracks.length) {
@@ -101,7 +107,7 @@ function CardLabelsPage() {
         cards.push({
           id: playlist.playlistId,
           title: playlist.name,
-          artwork: playlist.artwork ?? "",
+          artwork: artwork ?? "",
           tracks,
         });
       }
@@ -180,7 +186,7 @@ function CardLabelsPage() {
                             isSelected ? "border-primary shadow-md" : "border-border/60"
                           }`}
                         >
-                          <div className="aspect-square bg-muted">
+                          <div className="aspect-[85.6/54] bg-muted">
                             {playlist.artwork ? (
                               <img
                                 src={playlist.artwork}

@@ -4,7 +4,6 @@ import { AppSidebar } from "./Sidebar";
 import { MobileNav } from "./MobileNav";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserMenu } from "./UserMenu";
-import { WebPlayerProvider } from "./WebPlayer";
 import { WhatsNewModal } from "./WhatsNewModal";
 
 export function AppShell({
@@ -17,7 +16,7 @@ export function AppShell({
   mainClassName?: string;
 }) {
   return (
-    <WebPlayerProvider>
+    <>
       <WhatsNewModal />
       <div className="flex min-h-screen bg-background">
         <AppSidebar />
@@ -40,6 +39,6 @@ export function AppShell({
           </main>
         </div>
       </div>
-    </WebPlayerProvider>
+    </>
   );
 }

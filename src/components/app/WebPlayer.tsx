@@ -17,6 +17,7 @@ import {
   RotateCw,
   SkipBack,
   SkipForward,
+  ListMusic,
   Volume2,
   VolumeX,
   X,
@@ -24,6 +25,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 import { Slider } from "@/components/ui/slider";
 import type { WebTrack } from "@/lib/players.functions";
@@ -91,6 +100,7 @@ export function WebPlayerProvider({ children }: { children: ReactNode }) {
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [tracksOpen, setTracksOpen] = useState(false);
   const seekTo = useRef<number | null>(null);
 
   const current = tracks[index];
@@ -339,27 +349,46 @@ export function WebPlayerProvider({ children }: { children: ReactNode }) {
                   />
                 </div>
 
-                <div className="max-h-40 w-full overflow-y-auto rounded-2xl bg-card/60 p-2">
-                  {tracks.map((t, i) => (
-                    <button
-                      key={`${t.url}-${i}`}
-                      type="button"
-                      onClick={() => {
-                        seekTo.current = 0;
-                        setIndex(i);
-                        setPlaying(true);
-                      }}
-                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition hover:bg-accent ${
-                        i === index ? "font-semibold text-primary" : ""
-                      }`}
-                    >
-                      <span className="w-5 text-xs tabular-nums text-muted-foreground">
-                        {i + 1}
-                      </span>
-                      <span className="flex-1 truncate">{t.title}</span>
-                    </button>
-                  ))}
-                </div>
+                <Dialog open={tracksOpen} onOpenChange={setTracksOpen}>
+                  <DialogTrigger asChild>
+                    <Button variant="secondary" className="gap-2">
+                      <ListMusic className="size-4" />
+                      View tracks ({tracks.length})
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>{title} tracks</DialogTitle>
+                      <DialogDescription>Select a track to play now.</DialogDescription>
+                    </DialogHeader>
+                    <div className="max-h-[55vh] space-y-1 overflow-y-auto">
+                      {tracks.map((track, i) => (
+                        <button
+                          key={`${track.url}-${i}`}
+                          type="button"
+                          aria-pressed={i === index}
+                          onClick={() => {
+                            seekTo.current = 0;
+                            setIndex(i);
+                            setPlaying(true);
+                            setTracksOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-accent ${
+                            i === index ? "bg-accent font-semibold text-primary" : ""
+                          }`}
+                        >
+                          <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">
+                            {i + 1}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">{track.title}</span>
+                          {i === index && (
+                            <span className="shrink-0 text-xs text-muted-foreground">Playing</span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </DialogContent>
+                </Dialog>
               </div>
             </div>
           )}
