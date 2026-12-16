@@ -63,8 +63,8 @@ interface PostStats {
 
 export const Route = createFileRoute("/_authenticated/news")({
   validateSearch: (search: Record<string, unknown>) => ({
-    view: typeof search["view"] === "string" ? search["view"] : "latest",
-    q: typeof search["q"] === "string" ? search["q"] : "",
+    view: typeof search["view"] === "string" ? search["view"] : undefined,
+    q: typeof search["q"] === "string" ? search["q"] : undefined,
   }),
   head: () => ({
     meta: [
