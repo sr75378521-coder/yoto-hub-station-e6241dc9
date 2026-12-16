@@ -1,6 +1,6 @@
-export const CARD_WIDTH_MM = 85.6;
-export const CARD_HEIGHT_MM = 54;
-export const CARDS_PER_SHEET = 8;
+export const CARD_WIDTH_MM = 54;
+export const CARD_HEIGHT_MM = 85.6;
+export const CARDS_PER_SHEET = 6;
 
 export type PaperSize = "a4" | "letter";
 
@@ -19,11 +19,11 @@ export const PAPER_SIZES: Record<PaperSize, { width: number; height: number; lab
 };
 
 const COLUMNS = 2;
-const ROWS = 4;
+const ROWS = 3;
 const GAP_X = 5;
 const GAP_Y = 5;
 
-/** Physical credit-card-sized labels, centred as a 2 × 4 grid on the paper. */
+/** Physical Yoto card labels, centred as a 2 × 3 grid on the paper. */
 export function getSheetLayout(paper: PaperSize, count: number, mirrored = false): LabelPosition[] {
   if (!Number.isInteger(count) || count < 0 || count > CARDS_PER_SHEET) {
     throw new Error(`A sheet can contain between 0 and ${CARDS_PER_SHEET} cards`);

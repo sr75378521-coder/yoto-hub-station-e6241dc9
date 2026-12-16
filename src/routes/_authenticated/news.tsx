@@ -89,7 +89,8 @@ export const Route = createFileRoute("/_authenticated/news")({
 function formatRelativeDate(value: string) {
   const elapsedMinutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
   if (elapsedMinutes < 1) return "just now";
-  if (elapsedMinutes < 60) return `${elapsedMinutes} ${elapsedMinutes === 1 ? "minute" : "minutes"} ago`;
+  if (elapsedMinutes < 60)
+    return `${elapsedMinutes} ${elapsedMinutes === 1 ? "minute" : "minutes"} ago`;
   const hours = Math.floor(elapsedMinutes / 60);
   if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
   const days = Math.floor(hours / 24);
@@ -142,6 +143,7 @@ function CommunityPage() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(Boolean(searchParams.q));
   const [editingPost, setEditingPost] = useState<PostItem | null>(null);
+  const [selectedPost, setSelectedPost] = useState<PostItem | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [pinned, setPinned] = useState(false);
@@ -192,12 +194,14 @@ function CommunityPage() {
     return map;
   }, [postStats]);
 
-  const activeView = ["latest", "activity", "hot"].includes(searchParams.view)
-    ? searchParams.view
+  const requestedView = searchParams.view ?? "";
+  const activeView = ["latest", "activity", "hot"].includes(requestedView)
+    ? requestedView
     : "latest";
 
   const visiblePosts = useMemo(() => {
-    const searchText = searchParams.q.trim().toLowerCase();
+    const query = searchParams.q ?? "";
+    const searchText = query.trim().toLowerCase();
     const filtered = posts.filter((post) => {
       if (!searchText) return true;
       return `${post.title} ${post.body} ${post.author_name}`.toLowerCase().includes(searchText);
@@ -206,8 +210,7 @@ function CommunityPage() {
     return [...filtered].sort((a, b) => {
       if (activeView === "hot") {
         const replyDifference =
-          (statsByPost.get(b.id)?.reply_count ?? 0) -
-          (statsByPost.get(a.id)?.reply_count ?? 0);
+          (statsByPost.get(b.id)?.reply_count ?? 0) - (statsByPost.get(a.id)?.reply_count ?? 0);
         if (replyDifference) return replyDifference;
       }
       if (activeView === "activity") {
@@ -468,160 +471,290 @@ function CommunityPage() {
                 return (
                   <article
                     key={post.id}
-                    className={`flex min-h-[350px] min-w-0 flex-col rounded-xl border bg-community-card p-6 text-community-foreground transition-shadow hover:shadow-sm ${
+                    className={`relative flex min-h-[350px] min-w-0 flex-col rounded-xl border bg-community-card p-6 text-community-foreground transition-shadow hover:shadow-sm ${
                       post.pinned ? "border-community-banner" : "border-transparent"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-3">
-                        {post.author_avatar ? (
-                          <img
-                            src={post.author_avatar}
-                            alt={post.author_name}
-                            width={48}
-                            height={48}
-                            loading="lazy"
-                            className="size-12 shrink-0 rounded-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-community-chip text-sm font-semibold text-community-foreground">
-                            {(post.author_name || "M").slice(0, 2).toUpperCase()}
+                    <button
+                      type="button"
+                      aria-label={`View discussion: ${post.title}`}
+                      aria-haspopup="dialog"
+                      onClick={() => setSelectedPost(post)}
+                      className="absolute inset-0 z-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    />
+                    <div className="relative z-10 flex min-h-0 flex-1 flex-col pointer-events-none">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-3">
+                          {post.author_avatar ? (
+                            <img
+                              src={post.author_avatar}
+                              alt={post.author_name}
+                              width={48}
+                              height={48}
+                              loading="lazy"
+                              className="size-12 shrink-0 rounded-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-community-chip text-sm font-semibold text-community-foreground">
+                              {(post.author_name || "M").slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="break-words text-sm font-medium">
+                                {post.author_name}
+                              </span>
+                              {authorIsAdmin && <AdminBadge />}
+                            </div>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {formatRelativeDate(post.created_at)}
+                            </p>
                           </div>
-                        )}
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="break-words text-sm font-medium">{post.author_name}</span>
-                            {authorIsAdmin && <AdminBadge />}
-                          </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {formatRelativeDate(post.created_at)}
-                          </p>
                         </div>
-                      </div>
 
-                      {(isAdmin || isOwner) && (
-                        <div className="flex shrink-0 items-center">
-                          {isAdmin && (
+                        {(isAdmin || isOwner) && (
+                          <div className="flex shrink-0 items-center">
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="size-8 text-community-foreground hover:bg-community-chip/60"
+                              className="pointer-events-auto relative z-10 size-8 text-community-foreground hover:bg-community-chip/60"
                               aria-label={`Edit ${post.title}`}
                               onClick={() => handleEdit(post)}
                             >
                               <Edit3 className="size-3.5" />
                             </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Delete ${post.title}`}
-                            className="size-8 text-destructive hover:bg-destructive/10"
-                            onClick={() => {
-                              if (confirm("Delete this post?")) {
-                                deleteMutation.mutate(post.id);
-                              }
-                            }}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-
-                    <h3 className="mt-5 break-words text-xl font-bold leading-7 text-community-foreground">
-                      {post.title}
-                    </h3>
-                    <div
-                      id={`post-body-${post.id}`}
-                      className={`mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-community-foreground/90 ${
-                        expandedPosts[post.id] ? "" : "line-clamp-4"
-                      }`}
-                    >
-                      {post.body}
-                    </div>
-                    {(post.body.length > 240 || post.body.split("\n").length > 4) && (
-                      <button
-                        type="button"
-                        className="mt-2 self-start text-xs font-medium text-primary hover:underline"
-                        aria-expanded={!!expandedPosts[post.id]}
-                        aria-controls={`post-body-${post.id}`}
-                        onClick={() =>
-                          setExpandedPosts((previous) => ({
-                            ...previous,
-                            [post.id]: !previous[post.id],
-                          }))
-                        }
-                      >
-                        {expandedPosts[post.id] ? "Read less" : "Read more"}
-                      </button>
-                    )}
-
-                    {(isPending || post.pinned) && (
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {isPending && (
-                          <Badge
-                            variant="outline"
-                            className="gap-1 border-transparent bg-community-chip text-xs text-community-foreground"
-                          >
-                            <Clock className="size-3" /> Pending Review
-                          </Badge>
-                        )}
-                        {post.pinned && (
-                          <Badge
-                            variant="secondary"
-                            className="gap-1 bg-community-chip text-xs text-community-foreground"
-                          >
-                            <Pin className="size-3 text-primary" /> Pinned
-                          </Badge>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Delete ${post.title}`}
+                              className="pointer-events-auto relative z-10 size-8 text-destructive hover:bg-destructive/10"
+                              onClick={() => {
+                                if (confirm("Delete this post?")) {
+                                  deleteMutation.mutate(post.id);
+                                }
+                              }}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </div>
                         )}
                       </div>
-                    )}
 
-                    <div className="mt-auto flex flex-wrap items-center gap-4 pt-5 text-xs text-community-foreground">
-                      {!isPending && (
+                      <h3 className="mt-5 break-words text-xl font-bold leading-7 text-community-foreground">
+                        {post.title}
+                      </h3>
+                      <div
+                        id={`post-body-${post.id}`}
+                        className={`mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-community-foreground/90 ${
+                          expandedPosts[post.id] ? "" : "line-clamp-4"
+                        }`}
+                      >
+                        {post.body}
+                      </div>
+                      {(post.body.length > 240 || post.body.split("\n").length > 4) && (
                         <button
                           type="button"
-                          className="flex items-center gap-1.5 rounded-sm hover:text-primary"
-                          aria-label={`${expandedComments[post.id] ? "Hide" : "View"} replies for ${post.title}`}
-                          aria-expanded={!!expandedComments[post.id]}
+                          className="pointer-events-auto relative z-10 mt-2 self-start text-xs font-medium text-primary hover:underline"
+                          aria-expanded={!!expandedPosts[post.id]}
+                          aria-controls={`post-body-${post.id}`}
                           onClick={() =>
-                            setExpandedComments((previous) => ({
+                            setExpandedPosts((previous) => ({
                               ...previous,
                               [post.id]: !previous[post.id],
                             }))
                           }
                         >
-                          <MessageCircle className="size-4" />
-                          <span>{replyCount}</span>
-                          <span className="sr-only">{replyCount === 1 ? "reply" : "replies"}</span>
+                          {expandedPosts[post.id] ? "Read less" : "Read more"}
                         </button>
                       )}
-                      <span className="flex items-center gap-1.5">
-                        <Calendar className="size-4" />
-                        {formatRelativeDate(post.created_at)}
-                      </span>
-                    </div>
 
-                    {expandedComments[post.id] && !isPending && (
-                      <div className="mt-4 border-t border-border/60 pt-3">
-                        <CommentsThread
-                          postId={post.id}
-                          currentUserId={user?.id}
-                          isAdmin={isAdmin}
-                          currentUser={{
-                            name: currentDisplayName,
-                            avatar: currentAvatar,
-                          }}
-                        />
+                      {(isPending || post.pinned) && (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          {isPending && (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 border-transparent bg-community-chip text-xs text-community-foreground"
+                            >
+                              <Clock className="size-3" /> Pending Review
+                            </Badge>
+                          )}
+                          {post.pinned && (
+                            <Badge
+                              variant="secondary"
+                              className="gap-1 bg-community-chip text-xs text-community-foreground"
+                            >
+                              <Pin className="size-3 text-primary" /> Pinned
+                            </Badge>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="mt-auto flex flex-wrap items-center gap-4 pt-5 text-xs text-community-foreground">
+                        {!isPending && (
+                          <button
+                            type="button"
+                            className="pointer-events-auto relative z-10 flex items-center gap-1.5 rounded-sm hover:text-primary"
+                            aria-label={`${expandedComments[post.id] ? "Hide" : "View"} replies for ${post.title}`}
+                            aria-expanded={!!expandedComments[post.id]}
+                            onClick={() =>
+                              setExpandedComments((previous) => ({
+                                ...previous,
+                                [post.id]: !previous[post.id],
+                              }))
+                            }
+                          >
+                            <MessageCircle className="size-4" />
+                            <span>{replyCount}</span>
+                            <span className="sr-only">
+                              {replyCount === 1 ? "reply" : "replies"}
+                            </span>
+                          </button>
+                        )}
+                        {!isPending && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-haspopup="dialog"
+                            className="pointer-events-auto relative z-10 h-8 gap-1.5 px-2 text-xs"
+                            onClick={() => setSelectedPost(post)}
+                          >
+                            <MessagesSquare className="size-3.5" /> View discussion
+                          </Button>
+                        )}
+                        <span className="flex items-center gap-1.5">
+                          <Calendar className="size-4" />
+                          {formatRelativeDate(post.created_at)}
+                        </span>
                       </div>
-                    )}
+
+                      {expandedComments[post.id] && !isPending && (
+                        <div className="pointer-events-auto relative z-10 mt-4 border-t border-border/60 pt-3">
+                          <CommentsThread
+                            postId={post.id}
+                            currentUserId={user?.id}
+                            isAdmin={isAdmin}
+                            currentUser={{
+                              name: currentDisplayName,
+                              avatar: currentAvatar,
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
                   </article>
                 );
               })}
             </div>
           )}
         </div>
+
+        <Dialog
+          open={!!selectedPost}
+          onOpenChange={(open) => {
+            if (!open) setSelectedPost(null);
+          }}
+        >
+          <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+            {selectedPost && (
+              <>
+                <DialogHeader>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      {selectedPost.author_avatar ? (
+                        <img
+                          src={selectedPost.author_avatar}
+                          alt={selectedPost.author_name}
+                          width={44}
+                          height={44}
+                          className="size-11 shrink-0 rounded-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-community-chip text-sm font-semibold text-community-foreground">
+                          {(selectedPost.author_name || "M").slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold">{selectedPost.author_name}</span>
+                          {adminAuthorIds.has(selectedPost.author_id) && <AdminBadge />}
+                          {selectedPost.pinned && (
+                            <Badge variant="secondary" className="gap-1">
+                              <Pin className="size-3" /> Pinned
+                            </Badge>
+                          )}
+                          {selectedPost.status === "pending" && (
+                            <Badge variant="outline" className="gap-1">
+                              <Clock className="size-3" /> Pending Review
+                            </Badge>
+                          )}
+                        </div>
+                        <DialogDescription>
+                          {formatRelativeDate(selectedPost.created_at)}
+                        </DialogDescription>
+                      </div>
+                    </div>
+                    {(isAdmin || user?.id === selectedPost.author_id) && (
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Edit ${selectedPost.title}`}
+                          onClick={() => {
+                            const post = selectedPost;
+                            setSelectedPost(null);
+                            handleEdit(post);
+                          }}
+                        >
+                          <Edit3 className="size-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete ${selectedPost.title}`}
+                          className="text-destructive hover:bg-destructive/10"
+                          onClick={() => {
+                            if (confirm("Delete this post?")) {
+                              deleteMutation.mutate(selectedPost.id);
+                              setSelectedPost(null);
+                            }
+                          }}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  <DialogTitle className="break-words pt-3 text-2xl">
+                    {selectedPost.title}
+                  </DialogTitle>
+                </DialogHeader>
+
+                <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-community-foreground/90">
+                  {selectedPost.body}
+                </div>
+
+                {selectedPost.status === "pending" ? (
+                  <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                    Replies will be available after this post is approved.
+                  </p>
+                ) : (
+                  <section className="border-t pt-4" aria-label="Discussion replies">
+                    <h3 className="mb-3 text-lg font-semibold">Replies</h3>
+                    <CommentsThread
+                      postId={selectedPost.id}
+                      currentUserId={user?.id}
+                      isAdmin={isAdmin}
+                      currentUser={{
+                        name: currentDisplayName,
+                        avatar: currentAvatar,
+                      }}
+                    />
+                  </section>
+                )}
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent className="max-w-xl">
@@ -789,9 +922,7 @@ function CommunityPage() {
                   Cancel
                 </Button>
                 <Button type="submit" disabled={profileMutation.isPending}>
-                  {profileMutation.isPending && (
-                    <Loader2 className="mr-1.5 size-4 animate-spin" />
-                  )}
+                  {profileMutation.isPending && <Loader2 className="mr-1.5 size-4 animate-spin" />}
                   Save Profile
                 </Button>
               </div>
@@ -865,6 +996,8 @@ function CommentsThread({
       queryClient.invalidateQueries({ queryKey: ["community-comments", postId] });
       queryClient.invalidateQueries({ queryKey: ["community-post-stats"] });
     },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Could not delete reply"),
   });
 
   return (
@@ -936,20 +1069,21 @@ function CommentsThread({
           event.preventDefault();
           if (commentText.trim()) commentMutation.mutate();
         }}
-        className="flex items-center gap-2 pt-1"
+        className="space-y-2 pt-1"
       >
-        <Input
-          aria-label="Write a reply"
+        <Textarea
           placeholder="Write a reply..."
           value={commentText}
           onChange={(event) => setCommentText(event.target.value)}
-          className="h-9 border-transparent bg-background text-xs"
+          rows={3}
+          maxLength={5000}
+          className="resize-y text-sm"
           required
         />
         <Button
           type="submit"
           size="sm"
-          className="h-9 gap-1 text-xs"
+          className="gap-1.5"
           disabled={commentMutation.isPending || !commentText.trim()}
         >
           {commentMutation.isPending ? (
@@ -957,7 +1091,7 @@ function CommentsThread({
           ) : (
             <Send className="size-3" />
           )}
-          Reply
+          Post Reply
         </Button>
       </form>
     </div>

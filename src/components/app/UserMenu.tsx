@@ -74,7 +74,7 @@ export function UserMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          onClick={() => navigate({ to: "/news" })}
+          onClick={() => navigate({ to: "/news", search: { view: undefined, q: undefined } })}
           className="gap-2 cursor-pointer"
         >
           <UserIcon className="size-4" /> Edit Profile & Avatar

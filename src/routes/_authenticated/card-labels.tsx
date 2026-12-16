@@ -217,7 +217,7 @@ function CardLabelsPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>2. Set up your sheet</CardTitle>
-                  <CardDescription>Cards print at exactly 85.6 × 54 mm.</CardDescription>
+                  <CardDescription>Cards print at exactly 54 × 85.6 mm.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-5">
                   <div className="space-y-2">

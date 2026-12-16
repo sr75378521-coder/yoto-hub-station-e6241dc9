@@ -21,30 +21,35 @@ interface PdfOptions {
   onProgress?: (completed: number, total: number) => void;
 }
 
-async function artworkToJpeg(url: string, size = 512): Promise<string | null> {
+async function artworkToJpeg(url: string, width = 512): Promise<string | null> {
   try {
-    const response = await fetch(url);
-    if (!response.ok) return null;
-    const blob = await response.blob();
-    const bitmap = await createImageBitmap(blob);
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Could not load artwork"));
+      image.src = url;
+    });
+
+    const height = Math.round((width * CARD_HEIGHT_MM) / CARD_WIDTH_MM);
     const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
+    canvas.width = width;
+    canvas.height = height;
     const context = canvas.getContext("2d");
     if (!context) return null;
-    const side = Math.min(bitmap.width, bitmap.height);
-    context.drawImage(
-      bitmap,
-      (bitmap.width - side) / 2,
-      (bitmap.height - side) / 2,
-      side,
-      side,
-      0,
-      0,
-      size,
-      size,
-    );
-    bitmap.close();
+
+    const aspectRatio = width / height;
+    const sourceAspectRatio = image.width / image.height;
+    const sourceWidth = sourceAspectRatio > aspectRatio ? image.height * aspectRatio : image.width;
+    const sourceHeight = sourceAspectRatio > aspectRatio ? image.height : image.width / aspectRatio;
+    const sourceX = (image.width - sourceWidth) / 2;
+    const sourceY = (image.height - sourceHeight) / 2;
+    const radius = Math.round((2 * width) / CARD_WIDTH_MM);
+
+    context.beginPath();
+    context.roundRect(0, 0, width, height, radius);
+    context.clip();
+    context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, width, height);
     return canvas.toDataURL("image/jpeg", 0.9);
   } catch {
     return null;
@@ -66,33 +71,16 @@ function addCropGuides(doc: any, x: number, y: number) {
   }
 }
 
-function addFront(
-  doc: any,
-  card: CardLabelData,
-  image: string | null,
-  at: { x: number; y: number },
-) {
+function addFront(doc: any, image: string | null, at: { x: number; y: number }) {
   doc.setDrawColor(190);
   doc.setLineWidth(0.2);
   doc.roundedRect(at.x, at.y, CARD_WIDTH_MM, CARD_HEIGHT_MM, 2, 2);
   if (image) {
-    doc.addImage(image, "JPEG", at.x + 3, at.y + 3, 48, 48);
+    doc.addImage(image, "JPEG", at.x + 2, at.y + 2, CARD_WIDTH_MM - 4, CARD_HEIGHT_MM - 4);
   } else {
     doc.setFillColor(242, 242, 242);
-    doc.roundedRect(at.x + 3, at.y + 3, 48, 48, 1.5, 1.5, "F");
-    doc.setTextColor(130);
-    doc.setFontSize(9);
-    doc.text("MYO", at.x + 27, at.y + 29, { align: "center" });
+    doc.roundedRect(at.x + 2, at.y + 2, CARD_WIDTH_MM - 4, CARD_HEIGHT_MM - 4, 1.5, 1.5, "F");
   }
-  doc.setTextColor(25);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  const lines = doc.splitTextToSize(card.title, 27) as string[];
-  doc.text(lines.slice(0, 4), at.x + 55, at.y + 13, { lineHeightFactor: 1.25 });
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(6.5);
-  doc.setTextColor(110);
-  doc.text("MAKE YOUR OWN", at.x + 55, at.y + 46);
 }
 
 function addBack(doc: any, card: CardLabelData, at: { x: number; y: number }) {
@@ -102,19 +90,19 @@ function addBack(doc: any, card: CardLabelData, at: { x: number; y: number }) {
   doc.setTextColor(25);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
-  const title = doc.splitTextToSize(card.title, 72) as string[];
+  const title = doc.splitTextToSize(card.title, CARD_WIDTH_MM - 12) as string[];
   doc.text(title.slice(0, 2), at.x + 6, at.y + 8, { lineHeightFactor: 1.2 });
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(65);
   const tracks = card.tracks.length ? card.tracks : ["No track names available"];
   tracks.slice(0, 10).forEach((track, index) => {
-    const line = doc.splitTextToSize(`${index + 1}. ${track}`, 70)[0] as string;
-    doc.text(line, at.x + 7, at.y + 19 + index * 3.1);
+    const line = doc.splitTextToSize(`${index + 1}. ${track}`, CARD_WIDTH_MM - 14)[0] as string;
+    doc.text(line, at.x + 7, at.y + 19 + index * 5);
   });
   if (tracks.length > 10) {
     doc.setTextColor(110);
-    doc.text(`+ ${tracks.length - 10} more tracks`, at.x + 7, at.y + 50);
+    doc.text(`+ ${tracks.length - 10} more tracks`, at.x + 7, at.y + CARD_HEIGHT_MM - 5);
   }
 }
 
@@ -149,7 +137,7 @@ export async function createCardLabelPdf(cards: CardLabelData[], options: PdfOpt
     beginPage();
     sheet.forEach((card, index) => {
       const at = fronts[index]!;
-      addFront(doc, card, images.get(card.id) ?? null, at);
+      addFront(doc, images.get(card.id) ?? null, at);
       if (options.cropGuides) addCropGuides(doc, at.x, at.y);
     });
 
