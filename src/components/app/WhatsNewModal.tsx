@@ -152,6 +152,7 @@ export function WhatsNewModal() {
         <div className="flex items-center justify-between gap-2 pt-2">
           <Link
             to="/news"
+            search={{ view: undefined, q: undefined }}
             onClick={handleDismiss}
             className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
           >

@@ -965,12 +965,34 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      community_post_stats: {
+        Row: {
+          last_reply_at: string | null
+          post_id: string | null
+          reply_count: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "community_comments_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "news_posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       accept_terms: {
         Args: { p_terms_version: string; p_user_agent?: string }
         Returns: string
+      }
+      get_community_admin_ids: {
+        Args: { author_ids: string[] }
+        Returns: {
+          user_id: string
+        }[]
       }
       has_role: {
         Args: {

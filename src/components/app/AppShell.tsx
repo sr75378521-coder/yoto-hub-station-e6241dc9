@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { AppSidebar } from "./Sidebar";
 import { MobileNav } from "./MobileNav";
 import { ThemeToggle } from "./ThemeToggle";
@@ -6,7 +7,15 @@ import { UserMenu } from "./UserMenu";
 import { WebPlayerProvider } from "./WebPlayer";
 import { WhatsNewModal } from "./WhatsNewModal";
 
-export function AppShell({ title, children }: { title: string; children: ReactNode }) {
+export function AppShell({
+  title,
+  children,
+  mainClassName,
+}: {
+  title: string;
+  children: ReactNode;
+  mainClassName?: string;
+}) {
   return (
     <WebPlayerProvider>
       <WhatsNewModal />
@@ -26,7 +35,9 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
               <ThemeToggle />
             </div>
           </header>
-          <main className="flex-1 px-4 md:px-8 py-6 md:py-8 pb-28">{children}</main>
+          <main className={cn("flex-1 px-4 md:px-8 py-6 md:py-8 pb-28", mainClassName)}>
+            {children}
+          </main>
         </div>
       </div>
     </WebPlayerProvider>
