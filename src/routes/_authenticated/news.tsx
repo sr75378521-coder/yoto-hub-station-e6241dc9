@@ -1,17 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { formatDistanceToNow } from "date-fns";
 import {
   MessagesSquare,
   Pin,
   Plus,
   Trash2,
   Edit3,
-  Calendar,
   Heart,
   Loader2,
   Clock,
-  MessageCircle,
   Send,
   User,
   ShieldCheck,
@@ -82,18 +81,15 @@ function CommunityPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<PostItem | null>(null);
+  const [selectedPost, setSelectedPost] = useState<PostItem | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [pinned, setPinned] = useState(false);
   const [error, setError] = useState("");
-  const [expandedPosts, setExpandedPosts] = useState<Record<string, boolean>>({});
 
   // Profile modal state
   const [profileName, setProfileName] = useState("");
   const [profileAvatar, setProfileAvatar] = useState("");
-
-  // Track expanded comments per post
-  const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
 
   // 1. Get current user
   const { data: user } = useQuery({
@@ -118,6 +114,7 @@ function CommunityPage() {
       return (data || []) as unknown as PostItem[];
     },
   });
+  const adminUserIds = useAdminUserIds(posts.map((post) => post.author_id));
 
   // 3. Save post mutation
   const saveMutation = useMutation({
@@ -174,6 +171,8 @@ function CommunityPage() {
       queryClient.invalidateQueries({ queryKey: ["community-posts"] });
       toast.success("Post removed");
     },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Could not delete post"),
   });
 
   // 5. Update user profile
@@ -337,144 +336,228 @@ function CommunityPage() {
               return (
                 <article
                   key={post.id}
-                  className={`min-w-0 rounded-xl border bg-card p-5 transition-shadow hover:shadow-sm ${
+                  className={`relative min-w-0 rounded-xl border bg-card p-5 transition-shadow hover:shadow-sm ${
                     post.pinned ? "border-community-banner" : "border-border/50"
                   }`}
                 >
-                  {/* Status / Pinned Badges */}
-                  <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      {/* Author Avatar */}
-                      {post.author_avatar ? (
-                        <img
-                          src={post.author_avatar}
-                          alt={post.author_name}
-                          className="size-9 shrink-0 rounded-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-community-banner text-community-banner-foreground text-xs font-semibold">
-                          {(post.author_name || "M").slice(0, 2).toUpperCase()}
-                        </div>
-                      )}
-                      <div>
-                        <span className="text-sm font-semibold">{post.author_name}</span>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <Calendar className="size-3" />
-                          {new Date(post.created_at).toLocaleDateString(undefined, {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })}
+                  <button
+                    type="button"
+                    aria-label={`View discussion: ${post.title}`}
+                    aria-haspopup="dialog"
+                    onClick={() => setSelectedPost(post)}
+                    className="absolute inset-0 z-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  />
+                  <div className="relative z-10 pointer-events-none">
+                    {/* Status / Pinned Badges */}
+                    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {/* Author Avatar */}
+                        {post.author_avatar ? (
+                          <img
+                            src={post.author_avatar}
+                            alt={post.author_name}
+                            className="size-9 shrink-0 rounded-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-community-banner text-community-banner-foreground text-xs font-semibold">
+                            {(post.author_name || "M").slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-semibold">{post.author_name}</span>
+                            {adminUserIds.includes(post.author_id) && (
+                              <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
+                                <ShieldCheck className="size-3" /> Admin
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Clock className="size-3" />
+                            {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center gap-2">
-                      {isPending && (
-                        <Badge
-                          variant="outline"
-                          className="border-border bg-muted text-muted-foreground gap-1 text-xs"
-                        >
-                          <Clock className="size-3" /> Pending Review
-                        </Badge>
-                      )}
-                      {post.pinned && (
-                        <Badge variant="secondary" className="gap-1 text-xs">
-                          <Pin className="size-3 text-primary" /> Pinned
-                        </Badge>
-                      )}
-                      {(isAdmin || isOwner) && (
-                        <div className="flex items-center gap-1">
-                          {isAdmin && (
+                      <div className="flex items-center gap-2">
+                        {isPending && (
+                          <Badge
+                            variant="outline"
+                            className="border-border bg-muted text-muted-foreground gap-1 text-xs"
+                          >
+                            <Clock className="size-3" /> Pending Review
+                          </Badge>
+                        )}
+                        {post.pinned && (
+                          <Badge variant="secondary" className="gap-1 text-xs">
+                            <Pin className="size-3 text-primary" /> Pinned
+                          </Badge>
+                        )}
+                        {(isAdmin || isOwner) && (
+                          <div className="flex items-center gap-1">
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="size-7"
+                              className="pointer-events-auto relative z-10 size-7"
                               aria-label="Edit post"
                               onClick={() => handleEdit(post)}
                             >
                               <Edit3 className="size-3.5" />
                             </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Delete post"
-                            className="size-7 text-destructive hover:bg-destructive/10"
-                            onClick={() => {
-                              if (confirm("Delete this post?")) {
-                                deleteMutation.mutate(post.id);
-                              }
-                            }}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
-                        </div>
-                      )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Delete post"
+                              className="pointer-events-auto relative z-10 size-7 text-destructive hover:bg-destructive/10"
+                              onClick={() => {
+                                if (confirm("Delete this post?")) {
+                                  deleteMutation.mutate(post.id);
+                                }
+                              }}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Post Title & Content */}
-                  <h3 className="break-words text-xl font-bold leading-snug text-foreground">
-                    {post.title}
-                  </h3>
-                  <div
-                    id={`post-body-${post.id}`}
-                    className={`mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/80 ${expandedPosts[post.id] ? "" : "line-clamp-6"}`}
-                  >
-                    {post.body}
-                  </div>
-                  {(post.body.length > 240 || post.body.split("\n").length > 6) && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="mt-2 h-7 px-0 text-xs text-primary hover:bg-transparent"
-                      aria-expanded={!!expandedPosts[post.id]}
-                      aria-controls={`post-body-${post.id}`}
-                      onClick={() =>
-                        setExpandedPosts((prev) => ({ ...prev, [post.id]: !prev[post.id] }))
-                      }
-                    >
-                      {expandedPosts[post.id] ? "Read less" : "Read more"}
-                    </Button>
-                  )}
+                    {/* Post Title & Content */}
+                    <h3 className="break-words text-xl font-bold leading-snug text-foreground">
+                      {post.title}
+                    </h3>
+                    <div className="mt-3 line-clamp-5 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/80">
+                      {post.body}
+                    </div>
 
-                  {/* Comments Section Toggle */}
-                  {!isPending && (
-                    <div className="mt-4 pt-3 border-t border-border/60">
+                    <div className="mt-4 border-t border-border/60 pt-3">
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="gap-2 text-xs text-muted-foreground hover:text-foreground h-8 px-2"
-                        onClick={() =>
-                          setExpandedComments((prev) => ({
-                            ...prev,
-                            [post.id]: !prev[post.id],
-                          }))
-                        }
+                        className="pointer-events-auto relative z-10 gap-2 px-2 text-xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setSelectedPost(post)}
                       >
-                        <MessageCircle className="size-3.5" />
-                        {expandedComments[post.id] ? "Hide Replies" : "View & Reply"}
+                        <MessagesSquare className="size-3.5" /> View discussion
                       </Button>
-
-                      {expandedComments[post.id] && (
-                        <CommentsThread
-                          postId={post.id}
-                          currentUserId={user?.id}
-                          isAdmin={isAdmin}
-                          currentUser={{
-                            name: currentDisplayName,
-                            avatar: currentAvatar,
-                          }}
-                        />
-                      )}
                     </div>
-                  )}
+                  </div>
                 </article>
               );
             })}
           </div>
         )}
+
+        <Dialog
+          open={!!selectedPost}
+          onOpenChange={(open) => {
+            if (!open) setSelectedPost(null);
+          }}
+        >
+          <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+            {selectedPost && (
+              <>
+                <DialogHeader>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      {selectedPost.author_avatar ? (
+                        <img
+                          src={selectedPost.author_avatar}
+                          alt={selectedPost.author_name}
+                          className="size-11 shrink-0 rounded-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-community-banner text-sm font-semibold text-community-banner-foreground">
+                          {(selectedPost.author_name || "M").slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold">{selectedPost.author_name}</span>
+                          {adminUserIds.includes(selectedPost.author_id) && (
+                            <Badge variant="secondary" className="gap-1 text-xs">
+                              <ShieldCheck className="size-3" /> Admin
+                            </Badge>
+                          )}
+                          {selectedPost.pinned && (
+                            <Badge variant="secondary" className="gap-1 text-xs">
+                              <Pin className="size-3" /> Pinned
+                            </Badge>
+                          )}
+                          {selectedPost.status === "pending" && (
+                            <Badge variant="outline" className="gap-1 text-xs">
+                              <Clock className="size-3" /> Pending Review
+                            </Badge>
+                          )}
+                        </div>
+                        <DialogDescription>
+                          {formatDistanceToNow(new Date(selectedPost.created_at), {
+                            addSuffix: true,
+                          })}
+                        </DialogDescription>
+                      </div>
+                    </div>
+                    {(isAdmin || user?.id === selectedPost.author_id) && (
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Edit post"
+                          onClick={() => {
+                            const post = selectedPost;
+                            setSelectedPost(null);
+                            handleEdit(post);
+                          }}
+                        >
+                          <Edit3 className="size-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Delete post"
+                          className="text-destructive hover:bg-destructive/10"
+                          onClick={() => {
+                            if (confirm("Delete this post?")) {
+                              deleteMutation.mutate(selectedPost.id);
+                              setSelectedPost(null);
+                            }
+                          }}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  <DialogTitle className="break-words pt-3 text-2xl">
+                    {selectedPost.title}
+                  </DialogTitle>
+                </DialogHeader>
+
+                <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90">
+                  {selectedPost.body}
+                </div>
+
+                {selectedPost.status === "pending" ? (
+                  <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                    Replies will be available after this post is approved.
+                  </p>
+                ) : (
+                  <section className="border-t pt-4" aria-label="Discussion replies">
+                    <h3 className="mb-3 text-lg font-semibold">Replies</h3>
+                    <CommentsThread
+                      postId={selectedPost.id}
+                      currentUserId={user?.id}
+                      isAdmin={isAdmin}
+                      currentUser={{
+                        name: currentDisplayName,
+                        avatar: currentAvatar,
+                      }}
+                    />
+                  </section>
+                )}
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
 
         {/* Create / Edit Post Dialog */}
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -638,6 +721,33 @@ function CommunityPage() {
   );
 }
 
+function useAdminUserIds(userIds: string[]) {
+  const uniqueIds = [...new Set(userIds)].sort();
+  const query = useQuery({
+    queryKey: ["community-admin-user-ids", uniqueIds],
+    enabled: uniqueIds.length > 0,
+    queryFn: async () => {
+      const results = await Promise.all(
+        uniqueIds.map(async (userId) => {
+          const { data, error } = await supabase.rpc("has_role", {
+            _user_id: userId,
+            _role: "admin",
+          });
+          if (error) throw error;
+          return data ? userId : null;
+        }),
+      );
+      return results.filter((userId): userId is string => userId !== null);
+    },
+  });
+
+  useEffect(() => {
+    if (query.error) toast.error("Could not load admin badges for community members");
+  }, [query.error]);
+
+  return query.data ?? [];
+}
+
 // ---------------------------------------------------------------------------
 // Comments Thread Component
 // ---------------------------------------------------------------------------
@@ -667,6 +777,7 @@ function CommentsThread({
       return (data || []) as unknown as CommentItem[];
     },
   });
+  const adminUserIds = useAdminUserIds(comments.map((comment) => comment.user_id));
 
   const commentMutation = useMutation({
     mutationFn: async () => {
@@ -698,6 +809,8 @@ function CommentsThread({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["community-comments", postId] });
     },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Could not delete reply"),
   });
 
   return (
@@ -714,6 +827,7 @@ function CommentsThread({
         <div className="space-y-2.5">
           {comments.map((c) => {
             const isOwner = currentUserId === c.user_id;
+            const isCommentAdmin = adminUserIds.includes(c.user_id);
             return (
               <div
                 key={c.id}
@@ -732,9 +846,16 @@ function CommentsThread({
                 )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="font-semibold text-foreground">{c.author_name}</span>
-                    <span className="text-[10px] text-muted-foreground">
-                      {new Date(c.created_at).toLocaleDateString()}
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-foreground">{c.author_name}</span>
+                      {isCommentAdmin && (
+                        <Badge variant="secondary" className="gap-1 px-1 py-0 text-[9px]">
+                          <ShieldCheck className="size-2.5" /> Admin
+                        </Badge>
+                      )}
+                    </div>
+                    <span className="shrink-0 text-[10px] text-muted-foreground">
+                      {formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}
                     </span>
                   </div>
                   <p className="mt-1 text-muted-foreground whitespace-pre-wrap">{c.body}</p>
@@ -744,6 +865,7 @@ function CommentsThread({
                     variant="ghost"
                     size="icon"
                     className="size-6 text-muted-foreground hover:text-destructive"
+                    aria-label="Delete reply"
                     onClick={() => deleteCommentMutation.mutate(c.id)}
                   >
                     <Trash2 className="size-3" />
@@ -761,19 +883,21 @@ function CommentsThread({
           e.preventDefault();
           if (commentText.trim()) commentMutation.mutate();
         }}
-        className="flex items-center gap-2 pt-1"
+        className="space-y-2 pt-1"
       >
-        <Input
+        <Textarea
           placeholder="Write a reply..."
           value={commentText}
           onChange={(e) => setCommentText(e.target.value)}
-          className="text-xs h-9"
+          rows={3}
+          maxLength={5000}
+          className="resize-y text-sm"
           required
         />
         <Button
           type="submit"
           size="sm"
-          className="h-9 gap-1 text-xs"
+          className="gap-1.5"
           disabled={commentMutation.isPending || !commentText.trim()}
         >
           {commentMutation.isPending ? (
@@ -781,7 +905,7 @@ function CommentsThread({
           ) : (
             <Send className="size-3" />
           )}
-          Reply
+          Post Reply
         </Button>
       </form>
     </div>

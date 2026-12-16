@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Add printable MYO card label PDFs with tracklist backs and layout tests
+- [x] Add printable MYO card label PDFs with vertical artwork fronts, tracklist backs, and layout tests
 - [ ] Upgrade Podcasts with latest-episode selection and direct Yoto card creation
 - [ ] Upgrade Pixel Icons with player preview, animation export, undo, and playlist application
 - [ ] Verify all three creator features on desktop and mobile
